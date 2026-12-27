@@ -8,7 +8,7 @@ Status: alpha version 0.9.0. Repeated context is evidence to inspect, not automa
 
 Python 3.10 or newer:
 
-    python3 -m pip install "git+https://github.com/chakri52/Rebill-Graph.git"
+    python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git"
     rebill profile path/to/your-transcript.jsonl
 
 GitHub install only. No PyPI package is announced.

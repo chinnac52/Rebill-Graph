@@ -15,7 +15,7 @@ context is evidence to inspect, not automatic proof of waste.
 
 Install RebillGraph from GitHub. GitHub is the only distribution channel:
 
-    python3 -m pip install "git+https://github.com/chakri52/Rebill-Graph.git"
+    python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git"
     rebill doctor path/to/claude-code-transcript.jsonl
     rebill profile path/to/claude-code-transcript.jsonl human harness=claude-code
 

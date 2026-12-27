@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/chakri52/Rebill-Graph/schemas/profile-0.9.schema.json",
+  "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/profile-0.9.schema.json",
   "title": "RebillGraph profile output 0.9",
   "description": "Alpha profile output. Token counts are estimates unless reported usage or user supplied counts are present and labelled separate.",
   "$defs": {

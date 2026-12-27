@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/chakri52/Rebill-Graph/schemas/doctor-0.9.schema.json",
+  "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/doctor-0.9.schema.json",
   "title": "RebillGraph doctor output 0.9",
   "description": "Alpha diagnostic output for profile trustworthiness.",
   "$defs": {

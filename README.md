@@ -15,7 +15,7 @@ Status: alpha version 0.9.0. No savings guarantee. Repeated context is evidence 
 
 Distributed through GitHub only. Install straight from GitHub, Python 3.10 or newer:
 
-    python3 -m pip install "git+https://github.com/chakri52/Rebill-Graph.git"
+    python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git"
     rebill version
 
 Then profile a transcript you already have. Nothing is uploaded:
@@ -25,11 +25,11 @@ Then profile a transcript you already have. Nothing is uploaded:
 
 No transcript handy? Clone and run the synthetic example, no install needed:
 
-    git clone https://github.com/chakri52/Rebill-Graph.git
+    git clone https://github.com/chinnac52/Rebill-Graph.git
     cd Rebill-Graph
     PYTHONPATH=src python3 -m rebillgraph profile examples/synthetic-transcript.jsonl
 
-You should see category totals, repeated segments with rebilled estimated tokens, compaction markers and evidence based recommendations. Example output is below. Timed results are in [BENCHMARKS.md](https://github.com/chakri52/Rebill-Graph/blob/main/BENCHMARKS.md). Start with the [FAQ](https://github.com/chakri52/Rebill-Graph/blob/main/docs/faq.md), [comparison](https://github.com/chakri52/Rebill-Graph/blob/main/docs/comparison.md) and [token accounting](https://github.com/chakri52/Rebill-Graph/blob/main/docs/token-accounting.md) pages for limits.
+You should see category totals, repeated segments with rebilled estimated tokens, compaction markers and evidence based recommendations. Example output is below. Timed results are in [BENCHMARKS.md](https://github.com/chinnac52/Rebill-Graph/blob/main/BENCHMARKS.md). Start with the [FAQ](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/faq.md), [comparison](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/comparison.md) and [token accounting](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/token-accounting.md) pages for limits.
 
 ## Who it is for
 
@@ -41,7 +41,7 @@ Not for you if you want a hosted dashboard, exact provider billing, or automatic
 
 ## Feedback wanted
 
-This alpha needs real world transcript shapes, not real transcripts. If a format breaks or a category misleads, open an issue with a minimal synthetic sample: [github.com/chakri52/Rebill-Graph/issues](https://github.com/chakri52/Rebill-Graph/issues). Never post real transcripts, secrets or private code. A star helps other developers find the project, and honest issue reports help more.
+This alpha needs real world transcript shapes, not real transcripts. If a format breaks or a category misleads, open an issue with a minimal synthetic sample: [github.com/chinnac52/Rebill-Graph/issues](https://github.com/chinnac52/Rebill-Graph/issues). Never post real transcripts, secrets or private code. A star helps other developers find the project, and honest issue reports help more.
 
 ## Why RebillGraph
 
@@ -54,7 +54,7 @@ Coding agents resend system instructions, repository rules, file content, test l
 * Under clear scenario assumptions, what could tool output digesting or prefix caching change?
 * If you supply your own dated price, what is the estimated cost of total and rebilled tokens?
 
-Core is free forever. No account. No network calls. No telemetry. No prompt upload. See the [honest comparison](https://github.com/chakri52/Rebill-Graph/blob/main/docs/comparison.md) for where usage dashboards, live monitors and archives are stronger.
+Core is free forever. No account. No network calls. No telemetry. No prompt upload. See the [honest comparison](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/comparison.md) for where usage dashboards, live monitors and archives are stronger.
 
 ## Coding agent context profiler features
 
@@ -86,9 +86,9 @@ Core is free forever. No account. No network calls. No telemetry. No prompt uplo
 
 ## How it works
 
-![RebillGraph architecture diagram: transcript file through adapters, segment graph and analysis to local reports, with no network](https://raw.githubusercontent.com/chakri52/Rebill-Graph/main/docs/assets/architecture.svg)
+![RebillGraph architecture diagram: transcript file through adapters, segment graph and analysis to local reports, with no network](https://raw.githubusercontent.com/chinnac52/Rebill-Graph/main/docs/assets/architecture.svg)
 
-![Bar chart of rebilled tokens in a 20,000 turn synthetic transcript, with duplicate instruction, skill and MCP signals](https://raw.githubusercontent.com/chakri52/Rebill-Graph/main/docs/assets/large-context-proof.svg)
+![Bar chart of rebilled tokens in a 20,000 turn synthetic transcript, with duplicate instruction, skill and MCP signals](https://raw.githubusercontent.com/chinnac52/Rebill-Graph/main/docs/assets/large-context-proof.svg)
 
 
 ```mermaid
@@ -104,25 +104,25 @@ flowchart LR
   H --> I[Counterfactual estimate]
 ```
 
-Method details are in [docs/method.md](https://github.com/chakri52/Rebill-Graph/blob/main/docs/method.md). Input shapes are in [docs/input-format.md](https://github.com/chakri52/Rebill-Graph/blob/main/docs/input-format.md).
+Method details are in [docs/method.md](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/method.md). Input shapes are in [docs/input-format.md](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/input-format.md).
 
 ## Install RebillGraph from GitHub
 
 Install from GitHub, the only distribution channel:
 
-    python3 -m pip install "git+https://github.com/chakri52/Rebill-Graph.git"
+    python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git"
 
 That provides both `rebill` and `rebillgraph` commands. Prefer an isolated tool install with pipx:
 
-    pipx install "git+https://github.com/chakri52/Rebill-Graph.git"
+    pipx install "git+https://github.com/chinnac52/Rebill-Graph.git"
 
 Pin the alpha tag for reproducibility:
 
-    python3 -m pip install "git+https://github.com/chakri52/Rebill-Graph.git@v0.9.0-alpha"
+    python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git@v0.9.0-alpha"
 
 Or install from a local checkout:
 
-    git clone https://github.com/chakri52/Rebill-Graph.git
+    git clone https://github.com/chinnac52/Rebill-Graph.git
     cd Rebill-Graph
     python3 -m pip install .
 
@@ -218,13 +218,13 @@ Actual run on 25 Dec 2026 against the synthetic example:
 
 ## RebillGraph documentation
 
-Start with the [documentation index](https://github.com/chakri52/Rebill-Graph/blob/main/docs/README.md), then use the task guides for [Claude Code token usage](https://github.com/chakri52/Rebill-Graph/blob/main/docs/claude-code-token-usage.md), [Codex token usage](https://github.com/chakri52/Rebill-Graph/blob/main/docs/codex-token-usage.md) and [Cursor context usage](https://github.com/chakri52/Rebill-Graph/blob/main/docs/cursor-context-usage.md).
+Start with the [documentation index](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/README.md), then use the task guides for [Claude Code token usage](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/claude-code-token-usage.md), [Codex token usage](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/codex-token-usage.md) and [Cursor context usage](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/cursor-context-usage.md).
 
-* [Attribution analysis](https://github.com/chakri52/Rebill-Graph/blob/main/docs/analysis.md)
-* [Adapter SDK and discovery](https://github.com/chakri52/Rebill-Graph/blob/main/docs/adapter-sdk.md)
-* [Token accounting](https://github.com/chakri52/Rebill-Graph/blob/main/docs/token-accounting.md)
-* [Comparison with other approaches](https://github.com/chakri52/Rebill-Graph/blob/main/docs/comparison.md)
-* [Benchmarks](https://github.com/chakri52/Rebill-Graph/blob/main/BENCHMARKS.md)
+* [Attribution analysis](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/analysis.md)
+* [Adapter SDK and discovery](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/adapter-sdk.md)
+* [Token accounting](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/token-accounting.md)
+* [Comparison with other approaches](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/comparison.md)
+* [Benchmarks](https://github.com/chinnac52/Rebill-Graph/blob/main/BENCHMARKS.md)
 
 ## Token and cost method
 
@@ -234,13 +234,13 @@ Compare output is estimated token deltas between two transcripts, plus a verdict
 
 Suppression config is local and hashed only: `suppressed_hashes` holds 16 hex character segment hashes and `suppressed_recommendations` holds recommendation ids. Raw segment text is rejected, so a secret cannot be stored by accident. Suppressed repeats are excluded from rebilled totals and listed in the report. Total tokens do not change.
 
-Reported usage is normalised into billing buckets: uncached input, cache read, cache write, total input, output and reasoning tokens. Provider semantics differ. Anthropic style split fields exclude cache from input_tokens, while OpenAI and Gemini style cached counts are subsets of input. Null means not reported, not zero. See [docs/token-accounting.md](https://github.com/chakri52/Rebill-Graph/blob/main/docs/token-accounting.md).
+Reported usage is normalised into billing buckets: uncached input, cache read, cache write, total input, output and reasoning tokens. Provider semantics differ. Anthropic style split fields exclude cache from input_tokens, while OpenAI and Gemini style cached counts are subsets of input. Null means not reported, not zero. See [docs/token-accounting.md](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/token-accounting.md).
 
 Cost output only appears when you supply a price config with `price_per_million_tokens`, `currency`, `source` and `date`. Optional cache read, cache write and output tier rates are required before a reported usage cost total is calculated. RebillGraph does not maintain a provider pricing database and makes no money savings claim.
 
 ## Privacy and security
 
-Transcripts can contain private code, secrets and personal data. RebillGraph reads only the file you name, writes to standard output, makes no network calls and sends no telemetry. Previews are redacted and truncated. Redaction is a safety net, not a guarantee. Review exports before sharing. See [PRIVACY.md](https://github.com/chakri52/Rebill-Graph/blob/main/PRIVACY.md), [SECURITY.md](https://github.com/chakri52/Rebill-Graph/blob/main/SECURITY.md) and [THREAT_MODEL.md](https://github.com/chakri52/Rebill-Graph/blob/main/THREAT_MODEL.md).
+Transcripts can contain private code, secrets and personal data. RebillGraph reads only the file you name, writes to standard output, makes no network calls and sends no telemetry. Previews are redacted and truncated. Redaction is a safety net, not a guarantee. Review exports before sharing. See [PRIVACY.md](https://github.com/chinnac52/Rebill-Graph/blob/main/PRIVACY.md), [SECURITY.md](https://github.com/chinnac52/Rebill-Graph/blob/main/SECURITY.md) and [THREAT_MODEL.md](https://github.com/chinnac52/Rebill-Graph/blob/main/THREAT_MODEL.md).
 
 ## Limitations
 
@@ -254,14 +254,14 @@ Transcripts can contain private code, secrets and personal data. RebillGraph rea
 
 ## Roadmap
 
-See [ROADMAP.md](https://github.com/chakri52/Rebill-Graph/blob/main/ROADMAP.md) for planned work.
+See [ROADMAP.md](https://github.com/chinnac52/Rebill-Graph/blob/main/ROADMAP.md) for planned work.
 
-Documentation: [FAQ](https://github.com/chakri52/Rebill-Graph/blob/main/docs/faq.md), [comparison](https://github.com/chakri52/Rebill-Graph/blob/main/docs/comparison.md), [integrations](https://github.com/chakri52/Rebill-Graph/blob/main/docs/integrations.md), [integration tutorials](https://github.com/chakri52/Rebill-Graph/blob/main/docs/integration-tutorials.md), [method](https://github.com/chakri52/Rebill-Graph/blob/main/docs/method.md), [token accounting](https://github.com/chakri52/Rebill-Graph/blob/main/docs/token-accounting.md) and [accessibility and platforms](https://github.com/chakri52/Rebill-Graph/blob/main/docs/accessibility-and-platforms.md).
+Documentation: [FAQ](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/faq.md), [comparison](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/comparison.md), [integrations](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/integrations.md), [integration tutorials](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/integration-tutorials.md), [method](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/method.md), [token accounting](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/token-accounting.md) and [accessibility and platforms](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/accessibility-and-platforms.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/chakri52/Rebill-Graph/blob/main/CONTRIBUTING.md). Small tested synthetic fixture contributions are welcome. Never commit real transcripts, secrets or private code.
+See [CONTRIBUTING.md](https://github.com/chinnac52/Rebill-Graph/blob/main/CONTRIBUTING.md). Small tested synthetic fixture contributions are welcome. Never commit real transcripts, secrets or private code.
 
 ## Licence
 
-MIT. See [LICENSE](https://github.com/chakri52/Rebill-Graph/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/chinnac52/Rebill-Graph/blob/main/LICENSE).

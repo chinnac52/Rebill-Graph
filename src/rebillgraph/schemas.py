@@ -77,7 +77,7 @@ _DEFS = {
 
 PROFILE_SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://github.com/chakri52/Rebill-Graph/schemas/profile-0.9.schema.json",
+    "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/profile-0.9.schema.json",
     "title": "RebillGraph profile output 0.9",
     "description": "Alpha profile output. Token counts are estimates unless reported usage or user supplied counts are present and labelled separate.",
     "$defs": _DEFS,
@@ -258,7 +258,7 @@ PROFILE_SCHEMA = {
 
 COMPARE_SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://github.com/chakri52/Rebill-Graph/schemas/compare-0.9.schema.json",
+    "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/compare-0.9.schema.json",
     "title": "RebillGraph compare output 0.9",
     "description": "Alpha compare output. Deltas use estimated tokens. Different tasks are not a controlled experiment.",
     "$defs": _DEFS,
@@ -310,7 +310,7 @@ COMPARE_SCHEMA = {
 
 DOCTOR_SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://github.com/chakri52/Rebill-Graph/schemas/doctor-0.9.schema.json",
+    "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/doctor-0.9.schema.json",
     "title": "RebillGraph doctor output 0.9",
     "description": "Alpha diagnostic output for profile trustworthiness.",
     "$defs": _DEFS,

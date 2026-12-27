@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/chakri52/Rebill-Graph/schemas/compare-0.9.schema.json",
+  "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/compare-0.9.schema.json",
   "title": "RebillGraph compare output 0.9",
   "description": "Alpha compare output. Deltas use estimated tokens. Different tasks are not a controlled experiment.",
   "$defs": {

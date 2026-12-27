@@ -6,11 +6,11 @@
     "familyName": "Jakkula",
     "givenName": "Chakridhar"
   },
-  "codeRepository": "https://github.com/chakri52/Rebill-Graph",
+  "codeRepository": "https://github.com/chinnac52/Rebill-Graph",
   "dateCreated": "2026-12-25",
   "description": "Free local first coding agent context profiler for Claude Code, Codex, Cursor and generic transcripts. Maps repeated context, tool output rebilling, near duplicates, compaction markers and token usage without uploading prompts or code. Alpha software, MIT licence, no telemetry. Token counts are estimates unless reported usage or user supplied counts are present.",
   "developmentStatus": "alpha",
-  "issueTracker": "https://github.com/chakri52/Rebill-Graph/issues",
+  "issueTracker": "https://github.com/chinnac52/Rebill-Graph/issues",
   "keywords": [
     "ai agents",
     "coding agents",
@@ -36,12 +36,12 @@
   "programmingLanguage": "Python",
   "runtimePlatform": "Python 3.10 or newer",
   "version": "0.9.0",
-  "url": "https://github.com/chakri52/Rebill-Graph",
-  "downloadUrl": "https://github.com/chakri52/Rebill-Graph/releases/tag/v0.9.0-alpha",
+  "url": "https://github.com/chinnac52/Rebill-Graph",
+  "downloadUrl": "https://github.com/chinnac52/Rebill-Graph/releases/tag/v0.9.0-alpha",
   "softwareVersion": "0.9.0",
   "maintainer": {
     "@type": "Person",
-    "name": "chakri52",
-    "url": "https://github.com/chakri52"
+    "name": "chinnac52",
+    "url": "https://github.com/chinnac52"
   }
 }

@@ -1886,7 +1886,7 @@ def render_markdown(report):
         "",
         "Token counts are estimates unless reported usage is present. Repeated context is evidence to inspect, not automatic proof of waste.",
         "",
-        "Generated locally with [RebillGraph](https://github.com/chakri52/Rebill-Graph). No transcript content is included in this summary.",
+        "Generated locally with [RebillGraph](https://github.com/chinnac52/Rebill-Graph). No transcript content is included in this summary.",
     ])
     return "\n".join(lines) + "\n"
 
@@ -2047,7 +2047,7 @@ def render_sarif(report,budget):
                           "totalEstimatedTokens":budget["total_estimated_tokens"]}})
     return {"version":"2.1.0","$schema":"https://json.schemastore.org/sarif-2.1.0.json",
       "runs":[{"tool":{"driver":{"name":"RebillGraph","version":report["version"],
-        "informationUri":"https://github.com/chakri52/Rebill-Graph",
+        "informationUri":"https://github.com/chinnac52/Rebill-Graph",
         "rules":[
           {"id":"rebillgraph/rebilled-share","name":"RebilledShareBudget",
            "shortDescription":{"text":"Rebilled estimated token share exceeds budget"}},

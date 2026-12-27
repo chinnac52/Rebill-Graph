@@ -15,7 +15,7 @@ estimates unless reported usage or user supplied counts are present.
 
 Install from GitHub, the only distribution channel:
 
-    python3 -m pip install "git+https://github.com/chakri52/Rebill-Graph.git"
+    python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git"
     rebill doctor examples/cursor-style.json
     rebill profile examples/cursor-style.json human harness=cursor
 

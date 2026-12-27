@@ -16,13 +16,13 @@ class PackagingTests(unittest.TestCase):
         self.assertIn("Programming Language :: Python :: 3.12", text)
         self.assertIn('content-type = "text/markdown"', text)
 
-    def test_marketing_identity_is_chakri52(self):
+    def test_marketing_identity_is_chinnac52(self):
         pyproject = (ROOT / "pyproject.toml").read_text()
-        self.assertIn('authors = [{ name = "chakri52" }]', pyproject)
+        self.assertIn('authors = [{ name = "chinnac52" }]', pyproject)
         action = (ROOT / "action.yml").read_text()
-        self.assertIn("author: chakri52", action)
+        self.assertIn("author: chinnac52", action)
         governance = (ROOT / "GOVERNANCE.md").read_text()
-        self.assertIn("maintained by chakri52", governance)
+        self.assertIn("maintained by chinnac52", governance)
 
     def test_citation_version_matches_package(self):
         citation = (ROOT / "CITATION.cff").read_text()

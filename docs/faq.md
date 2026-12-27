@@ -77,9 +77,9 @@ messages array JSON and a limited plain text fallback. See
 
 RebillGraph is distributed through GitHub only, no PyPI package. Install from GitHub:
 
-    python3 -m pip install "git+https://github.com/chakri52/Rebill-Graph.git"
+    python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git"
 
-With pipx: `pipx install "git+https://github.com/chakri52/Rebill-Graph.git"`.
+With pipx: `pipx install "git+https://github.com/chinnac52/Rebill-Graph.git"`.
 Or run without installing from a checkout. If `pip install rebillgraph`
 ever resolves, it is not this project.
 
