@@ -1595,6 +1595,21 @@ def profile_transcript(path,options=None):
     }
     report["harness_pack"] = build_harness_pack(report, harness)
     report["analysis"] = build_analysis(segments, report)
+    if options.get("_include_segment_index"):
+        # Internal hand off for multi session aggregation in sessions.py.
+        # The index carries hashes, counts and redacted previews only. It
+        # is absent by default, so the public profile shape and its JSON
+        # schema are unchanged. Callers must remove it before publishing
+        # a profile dict, which profile_sessions does.
+        report["_segment_index"] = [
+            {"hash": entry["hash"], "category": entry["category"],
+             "chars": entry["chars"],
+             "estimated_tokens": entry["estimated_tokens"],
+             "occurrences": entry["occurrences"],
+             "first_turn": entry["first_turn"],
+             "preview": entry["preview"]}
+            for entry in segments.values()
+        ]
     return report
 
 
