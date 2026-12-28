@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+* Multi session profile mode: rebill sessions takes two or more
+  transcript files, one session per file, and reports a per session
+  breakdown, combined category and billing totals, and exact segments
+  repeated across sessions with occurrences by session. Combined
+  rebilled tokens split into within session repeats plus first
+  occurrence in later sessions, so nothing is double counted.
+  Suppression by segment hash applies across sessions. Human, JSON
+  and shareable Markdown output, a sessions JSON schema, and a
+  profile_sessions library function. Near duplicate grouping stays
+  within each session in this alpha, pricing and user token counts
+  stay single transcript only, and no transcript archive is created.
+  Alias: rebill multi-session.
 * GitHub Action job summary: the composite action writes the aggregate
   Markdown budget summary to the job summary by default, and
   rebill check gains format=markdown with the budget verdict plus the

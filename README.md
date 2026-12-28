@@ -72,6 +72,7 @@ Core is free forever. No account. No network calls. No telemetry. No prompt uplo
 * CI budget check with clear pass or fail exit code.
 * Redact command for common secret patterns and email addresses before sharing text.
 * Compare command for two transcripts with delta total, rebilled, category and compaction evidence.
+* Multi session mode: profile two or more transcript files as sessions, with per session breakdown, combined totals and exact segments repeated across sessions. Combined rebilled tokens split into within session repeats plus first occurrence in later sessions, so nothing is double counted. Human, JSON and shareable Markdown output, no transcript archive created.
 * Evidence based recommendations: every action cites its triggering metric, threshold and caution.
 * Token estimate confidence level with reasons, plus optional user supplied token counts kept separate.
 * Harness recommendation packs for Claude Code, Codex, Cursor and generic use, each item tied to a metric, threshold, caution and verify step.
@@ -81,7 +82,7 @@ Core is free forever. No account. No network calls. No telemetry. No prompt uplo
 * Attribution analysis: file, skill and MCP overhead signals, duplicate instruction detection, repository context, provider cache counters and compaction efficiency. Heuristic evidence to inspect, never automatic proof of waste.
 * Adapter SDK for validated custom adapters, plus safe opt-in transcript discovery that lists metadata only inside a directory you name.
 * Doctor diagnostic for usage coverage, cache counters, estimate confidence, redaction and schema validity before acting on a profile.
-* Versioned JSON schemas for profile, compare and doctor output, plus pre-commit and composite GitHub Action integration definitions.
+* Versioned JSON schemas for profile, compare, doctor and multi session output, plus pre-commit and composite GitHub Action integration definitions.
 * Optional user supplied local tokenizer command, explicit only, no shell, timeout enforced, count kept separate.
 
 ## How it works
@@ -149,6 +150,9 @@ There is no PyPI package, by design. If `pip install rebillgraph` ever resolves,
     rebill check examples/synthetic-transcript.jsonl max-rebilled-share=0.30 format=annotations
     rebill compare examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl
     rebill compare examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl json
+    rebill sessions examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl
+    rebill sessions examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl format=json
+    rebill sessions examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl format=markdown
     rebill profile examples/synthetic-transcript.jsonl human tokens=300 token-source=synthetic-check
     rebill profile examples/synthetic-transcript.jsonl human harness=claude-code
     rebill profile examples/synthetic-transcript.jsonl human suppress=examples/suppression.example.json
@@ -158,6 +162,7 @@ There is no PyPI package, by design. If `pip install rebillgraph` ever resolves,
     rebill schema profile
     rebill schema compare
     rebill schema doctor
+    rebill schema sessions
     rebill discover examples
     rebill profile examples/synthetic-transcript.jsonl human tokenizer-command="python3 examples/tokenizer_counter.py"
     rebill redact notes.txt
@@ -205,13 +210,16 @@ Actual run on 25 Dec 2026 against the synthetic example:
 | `rebill check FILE max-rebilled-share=0.30` | CI budget check, exit 1 when exceeded |
 | `rebill compare BEFORE AFTER` | Delta total, rebilled, categories and compaction between two transcripts |
 | `rebill compare BEFORE AFTER json` | Machine readable compare output |
+| `rebill sessions FILE1 FILE2 [FILE3 ...]` | Multi session profile: per session breakdown, combined totals, exact segments repeated across sessions. Alias: `rebill multi-session` |
+| `rebill sessions FILE1 FILE2 format=json` | Machine readable multi session output |
+| `rebill sessions FILE1 FILE2 format=markdown` | Shareable Markdown multi session summary, aggregate counts only, no transcript content or source path |
 | `rebill profile FILE human tokens=300` | Profile with user supplied token count kept separate |
 | `rebill profile FILE human harness=codex` | Harness pack for claude-code, codex, cursor or generic |
 | `rebill profile FILE human suppress=suppression.json` | Acknowledge intentional repeats by segment hash |
 | `rebill suppress-hash < segment.txt` | Print a suppression config with the segment hash only |
 | `rebill doctor FILE` | Diagnose usage coverage, cache counters, confidence, redaction and schema validity |
 | `rebill discover DIR` | List transcript candidates in a directory you name, metadata only, content not read |
-| `rebill schema profile` | Print the versioned profile JSON schema. Compare and doctor schemas are also available |
+| `rebill schema profile` | Print the versioned profile JSON schema. Compare, doctor and sessions schemas are also available |
 | `rebill redact FILE` | Print text with common secret patterns redacted |
 | `rebill version` | Print version |
 | `rebill help` | Print help |
@@ -246,7 +254,7 @@ Transcripts can contain private code, secrets and personal data. RebillGraph rea
 
 * Alpha software. Adapters cover common shapes with synthetic fixtures, not every vendor transcript variant. Cursor style support is fixture based and must be checked against real exports before broad claims.
 * Plain text fallback recognises simple role prefixes only. It cannot recover tool structure or reported usage reliably.
-* Near duplicate grouping is lexical, not semantic. Related but distinct text can group together.
+* Near duplicate grouping is lexical, not semantic. Related but distinct text can group together. In multi session mode, near duplicates are grouped within each session only, and cross session repeats are exact matches.
 * Token counts are estimates unless reported usage is present.
 * Repeated context is not automatically waste. Safety instructions and system prefixes may repeat by design.
 * Counterfactuals are scenario arithmetic, not controlled experiment results.
