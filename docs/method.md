@@ -23,6 +23,33 @@ are reported as a reread signal with estimated tokens. Occurrences after
 compaction are counted exactly, even when a segment repeated many times
 before compaction. This can indicate context that compaction failed to preserve, or normal repeated instructions. Inspect before judging.
 
+## Multi session profile
+
+The sessions command profiles two or more transcript files the user
+names, one session per file, in the order given. It does not discover
+or archive sessions. Each session keeps its own profile summary, and
+totals sum turns, category tokens, compaction markers, reported usage
+and billing buckets across sessions. A billing bucket stays null when
+no session reported it.
+
+Rebilled accounting splits so nothing is counted twice. Within
+session rebilled tokens cover extra occurrences after the first
+occurrence inside the same session. Cross session first occurrence
+tokens cover the first occurrence of an exact repeated segment in
+each later session that contains it. Combined rebilled tokens are
+the sum of the two parts, which equals every occurrence after the
+very first one across all sessions. Suppressed segment hashes are
+excluded from both parts and reported separately.
+
+Cross session repeats are exact normalised hash matches only in this
+alpha. Near duplicate grouping stays within each session. A segment
+repeated in every session, such as a system prefix or repository
+rules, may be intentional. Pricing, user supplied token counts and a
+tokenizer command describe one transcript, so multi session mode
+refuses them instead of spreading one value across sessions. The
+same file passed twice is refused, and sessions with identical
+segment occurrences draw a warning to check for transcript copies.
+
 ## Budget check
 
 The check command compares rebilled share and total estimated tokens with user supplied limits. Exit code 0 means pass, 1 means budget exceeded, 2 means usage or file error.
