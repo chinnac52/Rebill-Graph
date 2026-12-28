@@ -1,0 +1,974 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/sessions-0.9.schema.json",
+  "title": "RebillGraph multi session output 0.9",
+  "description": "Alpha multi session output. Token counts are estimates unless reported usage is present and labelled separate. Cross session repeats are exact normalised hash matches.",
+  "$defs": {
+    "nonnegative_integer": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "metric": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        },
+        "threshold": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "metric",
+        "value",
+        "threshold"
+      ],
+      "additionalProperties": false
+    },
+    "recommendation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "priority": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        },
+        "estimated_tokens_addressable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "caution": {
+          "type": "string"
+        },
+        "verify": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "priority",
+        "title",
+        "action",
+        "evidence",
+        "estimated_tokens_addressable",
+        "caution",
+        "verify"
+      ],
+      "additionalProperties": false
+    },
+    "harness_item": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "harness": {
+          "enum": [
+            "generic",
+            "claude-code",
+            "codex",
+            "cursor"
+          ]
+        },
+        "priority": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        },
+        "estimated_tokens_addressable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "caution": {
+          "type": "string"
+        },
+        "verify": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "harness",
+        "priority",
+        "title",
+        "action",
+        "evidence",
+        "estimated_tokens_addressable",
+        "caution",
+        "verify"
+      ],
+      "additionalProperties": false
+    },
+    "delta": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "number"
+        },
+        "after": {
+          "type": "number"
+        },
+        "delta": {
+          "type": "number"
+        },
+        "delta_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "before",
+        "after",
+        "delta",
+        "delta_percent"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "tool": {
+      "const": "RebillGraph"
+    },
+    "version": {
+      "type": "string"
+    },
+    "alpha": {
+      "type": "boolean"
+    },
+    "mode": {
+      "const": "multi_session"
+    },
+    "label": {
+      "type": "string"
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "source": {
+            "type": "string"
+          },
+          "input_format": {
+            "type": "string"
+          },
+          "turns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped_lines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deduped_stream_chunks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unique_segments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_chars": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_estimated_tokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "share_of_combined_estimated_tokens": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "categories": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "segments": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "chars": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "estimated_tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "share_of_estimated_tokens": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "segments",
+                "chars",
+                "estimated_tokens",
+                "share_of_estimated_tokens"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "rebilled": {
+            "type": "object",
+            "properties": {
+              "repeated_segments": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rebilled_estimated_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "share_of_estimated_tokens": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "repeated_segments",
+              "rebilled_estimated_tokens",
+              "share_of_estimated_tokens"
+            ],
+            "additionalProperties": false
+          },
+          "compaction_markers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "compaction_turns": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "reported_usage": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "reported_usage_turns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "billing": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "reported_usage_events": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reported_turns": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "turns": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "coverage_share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "uncached_input_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cache_read_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cache_write_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "total_input_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "output_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reasoning_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "total_tokens_reported": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cache_read_share_of_input": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cache_write_share_of_input": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "uncached_share_of_input": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "input_semantics": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "label",
+              "reported_usage_events",
+              "reported_turns",
+              "turns",
+              "coverage_share",
+              "uncached_input_tokens",
+              "cache_read_tokens",
+              "cache_write_tokens",
+              "total_input_tokens",
+              "output_tokens",
+              "reasoning_tokens",
+              "total_tokens_reported",
+              "cache_read_share_of_input",
+              "cache_write_share_of_input",
+              "uncached_share_of_input",
+              "input_semantics",
+              "warnings"
+            ],
+            "additionalProperties": false
+          },
+          "near_duplicate_groups": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "recommendations": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "suppressed_rebilled_estimated_tokens": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "session",
+          "source",
+          "input_format",
+          "turns",
+          "skipped_lines",
+          "deduped_stream_chunks",
+          "unique_segments",
+          "total_chars",
+          "total_estimated_tokens",
+          "share_of_combined_estimated_tokens",
+          "categories",
+          "rebilled",
+          "compaction_markers",
+          "compaction_turns",
+          "reported_usage",
+          "reported_usage_turns",
+          "billing",
+          "near_duplicate_groups",
+          "recommendations",
+          "suppressed_rebilled_estimated_tokens"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 2
+    },
+    "totals": {
+      "type": "object",
+      "properties": {
+        "sessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "turns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped_lines": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "deduped_stream_chunks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unique_segments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "segment_occurrences": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_chars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_estimated_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "categories": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "segments": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "chars": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimated_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "share_of_estimated_tokens": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "segments",
+              "chars",
+              "estimated_tokens",
+              "share_of_estimated_tokens"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "compaction_markers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reported_usage": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "reported_usage_turns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "billing": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "reported_usage_events": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "reported_turns": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "turns": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "coverage_share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "uncached_input_tokens": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cache_read_tokens": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cache_write_tokens": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "total_input_tokens": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "output_tokens": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reasoning_tokens": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "total_tokens_reported": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cache_read_share_of_input": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cache_write_share_of_input": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "uncached_share_of_input": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "input_semantics": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "label",
+            "reported_usage_events",
+            "reported_turns",
+            "turns",
+            "coverage_share",
+            "uncached_input_tokens",
+            "cache_read_tokens",
+            "cache_write_tokens",
+            "total_input_tokens",
+            "output_tokens",
+            "reasoning_tokens",
+            "total_tokens_reported",
+            "cache_read_share_of_input",
+            "cache_write_share_of_input",
+            "uncached_share_of_input",
+            "input_semantics",
+            "warnings"
+          ],
+          "additionalProperties": false
+        },
+        "within_session_rebilled_estimated_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cross_session_first_occurrence_estimated_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "combined_rebilled_estimated_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "combined_rebilled_share_of_estimated_tokens": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "sessions",
+        "turns",
+        "skipped_lines",
+        "deduped_stream_chunks",
+        "unique_segments",
+        "segment_occurrences",
+        "total_chars",
+        "total_estimated_tokens",
+        "categories",
+        "compaction_markers",
+        "reported_usage",
+        "reported_usage_turns",
+        "billing",
+        "within_session_rebilled_estimated_tokens",
+        "cross_session_first_occurrence_estimated_tokens",
+        "combined_rebilled_estimated_tokens",
+        "combined_rebilled_share_of_estimated_tokens"
+      ],
+      "additionalProperties": false
+    },
+    "cross_session": {
+      "type": "object",
+      "properties": {
+        "repeated_segments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "segments_in_all_sessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_occurrence_estimated_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "suppressed_repeated_segments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "suppressed_first_occurrence_estimated_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "top_repeated": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "hash": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
+              },
+              "category": {
+                "type": "string"
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "chars": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimated_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sessions_present": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "total_occurrences": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "occurrences_by_session": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "session": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "occurrences": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "first_turn": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "session",
+                    "source",
+                    "occurrences",
+                    "first_turn"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 2
+              },
+              "within_session_rebilled_estimated_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cross_session_first_occurrence_estimated_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "combined_rebilled_estimated_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "preview": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "hash",
+              "category",
+              "categories",
+              "chars",
+              "estimated_tokens",
+              "sessions_present",
+              "total_occurrences",
+              "occurrences_by_session",
+              "within_session_rebilled_estimated_tokens",
+              "cross_session_first_occurrence_estimated_tokens",
+              "combined_rebilled_estimated_tokens",
+              "preview"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repeated_segments",
+        "segments_in_all_sessions",
+        "first_occurrence_estimated_tokens",
+        "suppressed_repeated_segments",
+        "suppressed_first_occurrence_estimated_tokens",
+        "top_repeated",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "privacy": {
+      "type": "string"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "tool",
+    "version",
+    "alpha",
+    "mode",
+    "label",
+    "sessions",
+    "totals",
+    "cross_session",
+    "warnings",
+    "privacy",
+    "limitations"
+  ],
+  "additionalProperties": false
+}
