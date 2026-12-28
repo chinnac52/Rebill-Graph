@@ -9,6 +9,7 @@ from . import __version__
 from .adapters import discover_transcripts
 from .schemas import get_schema
 from .core import check_budget, compare_transcripts, doctor_transcript, profile_transcript, redact_text, render_annotations, render_check_markdown, render_compare_human, render_doctor_human, render_flame, render_html, render_human, render_markdown, render_sarif, segment_hash
+from .sessions import profile_sessions, render_sessions_human, render_sessions_markdown
 
 HELP = """RebillGraph alpha: local profiler for coding agent context rebilling.
 
@@ -26,6 +27,10 @@ Usage:
   rebill check <transcript.jsonl> max-rebilled-share=0.30 format=markdown
   rebill compare <before.jsonl> <after.jsonl>
   rebill compare <before.jsonl> <after.jsonl> json
+  rebill sessions <session1.jsonl> <session2.jsonl> [more sessions...]
+  rebill sessions <session1.jsonl> <session2.jsonl> format=json
+  rebill sessions <session1.jsonl> <session2.jsonl> format=markdown
+  rebill multi-session <session1.jsonl> <session2.jsonl> (alias for sessions)
   rebill profile <transcript.jsonl> human harness=claude-code
   rebill profile <transcript.jsonl> human suppress=suppression.json
   rebill suppress-hash < segment.txt
@@ -33,6 +38,7 @@ Usage:
   rebill profile <transcript.jsonl> human tokenizer-command="python3 my_tokenizer.py"
   rebill schema profile
   rebill schema compare
+  rebill schema sessions
   rebill doctor <transcript.jsonl>
   rebill doctor <transcript.jsonl> json
   rebill redact <file.txt>
@@ -125,7 +131,7 @@ def _main(argv=None):
         return 0
     if command == "schema":
         if len(args) != 2:
-            sys.stderr.write("Usage: rebill schema profile, compare or doctor\n");return 2
+            sys.stderr.write("Usage: rebill schema profile, compare, doctor or sessions\n");return 2
         try:
             schema = get_schema(args[1].lower())
         except ValueError as exc:
@@ -191,6 +197,42 @@ def _main(argv=None):
             sys.stdout.write(json.dumps(comparison,indent=2)+"\n")
         else:
             sys.stdout.write(render_compare_human(comparison))
+        return 0
+    if command in ("sessions", "multi-session"):
+        paths=[];output_format="human";profile_options={}
+        for item in args[1:]:
+            key = item.split("=",1)[0] if "=" in item else ""
+            if key in ("format","harness","suppress","limit"):
+                value=item.split("=",1)[1]
+                if key=="format":
+                    if value.lower() not in ("human","json","markdown"):
+                        sys.stderr.write("Unknown sessions format: "+value+"\n");return 2
+                    output_format=value.lower()
+                elif key=="harness": profile_options["harness"]=value
+                elif key=="limit":
+                    try: profile_options["top_cross_limit"]=int(value)
+                    except ValueError:
+                        sys.stderr.write("Invalid sessions limit: "+item+"\n");return 2
+                else:
+                    try: profile_options["suppression_config"]=json.loads(Path(value).read_text(encoding="utf-8-sig"))
+                    except Exception as exc:
+                        sys.stderr.write("Invalid suppression config: "+str(exc)+"\n");return 2
+            else:
+                paths.append(Path(item))
+        if len(paths) < 2:
+            sys.stderr.write("Usage: rebill sessions <session1> <session2> [more sessions...] [format=json|markdown]\n");return 2
+        for candidate in paths:
+            if not candidate.is_file():
+                sys.stderr.write("Transcript not found: "+str(candidate)+"\n");return 2
+        try: report=profile_sessions(paths,profile_options)
+        except (OSError,ValueError) as exc:
+            sys.stderr.write("Sessions failed: "+str(exc)+"\n");return 2
+        if output_format=="json":
+            sys.stdout.write(json.dumps(report,indent=2)+"\n")
+        elif output_format=="markdown":
+            sys.stdout.write(render_sessions_markdown(report))
+        else:
+            sys.stdout.write(render_sessions_human(report))
         return 0
     if command == "check":
         if len(args)<2:

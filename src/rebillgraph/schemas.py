@@ -1,9 +1,10 @@
-"""Versioned JSON schemas for RebillGraph profile and compare output.
+"""Versioned JSON schemas for RebillGraph output.
 
-The schemas describe the alpha 0.9 output contract. A small standard
+The schemas describe the alpha 0.9 output contract for profile,
+compare, doctor and multi session output. A small standard
 library validator is included so downstream users and tests can check
 output without adding a runtime dependency. The validator supports the
-JSON Schema subset used by these two schemas: local references, types,
+JSON Schema subset used by these schemas: local references, types,
 required fields, properties, additional properties, items, enums,
 constants, numeric bounds, string length and pattern, minimum items and
 anyOf. It is not a general replacement for a full JSON Schema library.
@@ -335,7 +336,132 @@ DOCTOR_SCHEMA = {
     }),
 }
 
-SCHEMAS = {"profile": PROFILE_SCHEMA, "compare": COMPARE_SCHEMA, "doctor": DOCTOR_SCHEMA}
+_NULLABLE_COUNT = {"anyOf": [_NONNEG_INT, {"type": "null"}]}
+_NULLABLE_SHARE = {"anyOf": [_SHARE, {"type": "null"}]}
+_HASH = {"type": "string", "pattern": "^[0-9a-f]{16}$"}
+
+_BILLING_SCHEMA = _obj({
+    "label": _STRING,
+    "reported_usage_events": _NONNEG_INT,
+    "reported_turns": _NONNEG_INT,
+    "turns": _NONNEG_INT,
+    "coverage_share": _SHARE,
+    "uncached_input_tokens": _NULLABLE_COUNT,
+    "cache_read_tokens": _NULLABLE_COUNT,
+    "cache_write_tokens": _NULLABLE_COUNT,
+    "total_input_tokens": _NULLABLE_COUNT,
+    "output_tokens": _NULLABLE_COUNT,
+    "reasoning_tokens": _NULLABLE_COUNT,
+    "total_tokens_reported": _NULLABLE_COUNT,
+    "cache_read_share_of_input": _NULLABLE_SHARE,
+    "cache_write_share_of_input": _NULLABLE_SHARE,
+    "uncached_share_of_input": _NULLABLE_SHARE,
+    "input_semantics": _arr(_STRING),
+    "warnings": _arr(_STRING),
+})
+
+_CATEGORIES_SCHEMA = {
+    "type": "object",
+    "additionalProperties": _obj({
+        "segments": _NONNEG_INT,
+        "chars": _NONNEG_INT,
+        "estimated_tokens": _NONNEG_INT,
+        "share_of_estimated_tokens": _SHARE,
+    }),
+}
+
+SESSIONS_SCHEMA = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/sessions-0.9.schema.json",
+    "title": "RebillGraph multi session output 0.9",
+    "description": "Alpha multi session output. Token counts are estimates unless reported usage is present and labelled separate. Cross session repeats are exact normalised hash matches.",
+    "$defs": _DEFS,
+    **_obj({
+        "tool": {"const": "RebillGraph"},
+        "version": _STRING,
+        "alpha": {"type": "boolean"},
+        "mode": {"const": "multi_session"},
+        "label": _STRING,
+        "sessions": _arr(_obj({
+            "session": _NONNEG_INT,
+            "source": _STRING,
+            "input_format": _STRING,
+            "turns": _NONNEG_INT,
+            "skipped_lines": _NONNEG_INT,
+            "deduped_stream_chunks": _NONNEG_INT,
+            "unique_segments": _NONNEG_INT,
+            "total_chars": _NONNEG_INT,
+            "total_estimated_tokens": _NONNEG_INT,
+            "share_of_combined_estimated_tokens": _SHARE,
+            "categories": _CATEGORIES_SCHEMA,
+            "rebilled": _obj({
+                "repeated_segments": _NONNEG_INT,
+                "rebilled_estimated_tokens": _NONNEG_INT,
+                "share_of_estimated_tokens": _SHARE,
+            }),
+            "compaction_markers": _NONNEG_INT,
+            "compaction_turns": _arr(_NONNEG_INT),
+            "reported_usage": {"type": "object", "additionalProperties": _NONNEG_INT},
+            "reported_usage_turns": _NONNEG_INT,
+            "billing": _BILLING_SCHEMA,
+            "near_duplicate_groups": _NONNEG_INT,
+            "recommendations": _NONNEG_INT,
+            "suppressed_rebilled_estimated_tokens": _NONNEG_INT,
+        }), min_items=2),
+        "totals": _obj({
+            "sessions": _NONNEG_INT,
+            "turns": _NONNEG_INT,
+            "skipped_lines": _NONNEG_INT,
+            "deduped_stream_chunks": _NONNEG_INT,
+            "unique_segments": _NONNEG_INT,
+            "segment_occurrences": _NONNEG_INT,
+            "total_chars": _NONNEG_INT,
+            "total_estimated_tokens": _NONNEG_INT,
+            "categories": _CATEGORIES_SCHEMA,
+            "compaction_markers": _NONNEG_INT,
+            "reported_usage": {"type": "object", "additionalProperties": _NONNEG_INT},
+            "reported_usage_turns": _NONNEG_INT,
+            "billing": _BILLING_SCHEMA,
+            "within_session_rebilled_estimated_tokens": _NONNEG_INT,
+            "cross_session_first_occurrence_estimated_tokens": _NONNEG_INT,
+            "combined_rebilled_estimated_tokens": _NONNEG_INT,
+            "combined_rebilled_share_of_estimated_tokens": _SHARE,
+        }),
+        "cross_session": _obj({
+            "repeated_segments": _NONNEG_INT,
+            "segments_in_all_sessions": _NONNEG_INT,
+            "first_occurrence_estimated_tokens": _NONNEG_INT,
+            "suppressed_repeated_segments": _NONNEG_INT,
+            "suppressed_first_occurrence_estimated_tokens": _NONNEG_INT,
+            "top_repeated": _arr(_obj({
+                "hash": _HASH,
+                "category": _STRING,
+                "categories": _arr(_STRING, min_items=1),
+                "chars": _NONNEG_INT,
+                "estimated_tokens": _NONNEG_INT,
+                "sessions_present": _NONNEG_INT,
+                "total_occurrences": _NONNEG_INT,
+                "occurrences_by_session": _arr(_obj({
+                    "session": _NONNEG_INT,
+                    "source": _STRING,
+                    "occurrences": _NONNEG_INT,
+                    "first_turn": _NONNEG_INT,
+                }), min_items=2),
+                "within_session_rebilled_estimated_tokens": _NONNEG_INT,
+                "cross_session_first_occurrence_estimated_tokens": _NONNEG_INT,
+                "combined_rebilled_estimated_tokens": _NONNEG_INT,
+                "preview": _STRING,
+            })),
+            "label": _STRING,
+        }),
+        "warnings": _arr(_STRING),
+        "privacy": _STRING,
+        "limitations": _arr(_STRING, min_items=1),
+    }),
+}
+
+SCHEMAS = {"profile": PROFILE_SCHEMA, "compare": COMPARE_SCHEMA,
+           "doctor": DOCTOR_SCHEMA, "sessions": SESSIONS_SCHEMA}
 
 
 def get_schema(name):
