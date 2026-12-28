@@ -5,8 +5,9 @@
 Small Python package, standard library only at runtime.
 
 * src/rebillgraph/core.py: adapters, streaming dedupe, segmentation, hashing, near duplicates, counterfactuals, compaction reread, budget checks, pricing validation, estimate confidence, user token counts, reported billing buckets, recommendations, harness packs, compare verdict, doctor checks, hashed suppression, profiling and rendering.
-* src/rebillgraph/schemas.py: versioned profile, compare and doctor JSON schemas plus a standard library validator for the schema subset used.
-* src/rebillgraph/cli.py: profile, compare, check, doctor, schema, export, redact, version and help commands.
+* src/rebillgraph/sessions.py: multi session aggregation over single session profiles, with per session breakdown, combined totals and exact repeated segments across sessions. No transcript archive is created.
+* src/rebillgraph/schemas.py: versioned profile, compare, doctor and multi session JSON schemas plus a standard library validator for the schema subset used.
+* src/rebillgraph/cli.py: profile, sessions, compare, check, doctor, schema, export, redact, discover, suppress-hash, version and help commands.
 * tests: synthetic unit and CLI tests.
 * examples: generic, Claude Code style, Codex style and price config examples.
 * benchmarks: reproducible synthetic benchmark.
@@ -23,7 +24,7 @@ Small Python package, standard library only at runtime.
 8. Score estimate confidence from text shape and keep user supplied counts separate.
 9. Build evidence based recommendations and the selected harness pack from triggering metrics. Apply hashed suppression before rebilled totals.
 10. Normalise reported usage into billing buckets per provider semantics, keeping missing buckets null.
-11. Render human, JSON, flame, HTML, compare or doctor report with verdict, reasons and redacted previews.
+11. Render human, JSON, flame, HTML, compare, doctor or multi session report with verdict, reasons and redacted previews. Multi session mode profiles each named file separately, then aggregates totals and exact cross session repeats without double counting within session repeats.
 
 ## Design choices
 

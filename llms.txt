@@ -9,7 +9,7 @@ Status: alpha version 0.9.0. No savings guarantee. Repeated context is evidence 
 - Licence: MIT. Core is free.
 - Privacy: local only. No account, no network calls in the core, no telemetry, no prompt upload. Segment previews are redacted and truncated, and exports still need review before sharing.
 - Inputs: generic JSONL, Claude Code style, Codex style, Cursor style, OpenAI messages array JSON, Anthropic messages array JSON and a limited plain text fallback.
-- Outputs: human report, JSON report, text flame tree, accessible standalone HTML, SARIF and GitHub Actions annotations for budget checks, and compare output with a verdict.
+- Outputs: human report, JSON report, text flame tree, accessible standalone HTML, SARIF and GitHub Actions annotations for budget checks, compare output with a verdict, and multi session output with per session breakdown, combined totals and exact segments repeated across sessions.
 - Method: paragraph segmentation, normalised SHA 256 exact repeat hashing, token set Jaccard near duplicate grouping at a stated threshold, category totals, compaction reread signal, counterfactual scenario arithmetic and evidence based recommendations.
 - Token estimate: ceil(chars / 4) per segment, labelled as an estimate, with a heuristic confidence level. Reported usage and user supplied counts stay separate.
 - Pricing: only from a user supplied price config with price, currency, source and date. No provider pricing database.
@@ -46,6 +46,7 @@ GitHub install only. No PyPI package is announced.
 
 - [Profile JSON schema](schemas/profile-0.9.schema.json)
 - [Compare JSON schema](schemas/compare-0.9.schema.json)
+- [Multi session JSON schema](schemas/sessions-0.9.schema.json)
 - [CodeMeta metadata](codemeta.json)
 - [Citation metadata](CITATION.cff)
 
