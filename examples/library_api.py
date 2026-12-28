@@ -9,9 +9,11 @@ from rebillgraph import (
     compare_transcripts,
     doctor_transcript,
     get_schema,
+    profile_sessions,
     profile_transcript,
     render_doctor_human,
     render_human,
+    render_sessions_human,
     validate_output,
 )
 
@@ -35,3 +37,10 @@ compare = compare_transcripts(
 )
 print("Compare verdict:", compare["verdict"]["status"])
 print("Compare schema errors:", validate_output(compare, "compare"))
+
+sessions = profile_sessions([
+    Path("examples/synthetic-transcript.jsonl"),
+    Path("examples/synthetic-transcript-after.jsonl"),
+])
+print(render_sessions_human(sessions))
+print("Sessions schema errors:", validate_output(sessions, "sessions"))

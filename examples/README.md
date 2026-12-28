@@ -36,6 +36,7 @@ with `PYTHONPATH=src python3 -m rebillgraph`.
 
     rebill profile examples/synthetic-transcript.jsonl
     rebill compare examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl
+    rebill sessions examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl
 
 ## Other transcript shapes and integrations
 
@@ -45,7 +46,7 @@ with `PYTHONPATH=src python3 -m rebillgraph`.
 * `price-config.example.json`: zero placeholder pricing config. Replace price, currency, source and date with verified values before use.
 * `github-actions.example.yml`: synthetic CI budget check workflow example targeting `examples/synthetic-transcript.jsonl`.
 * `pre-commit-config.example.yaml`: synthetic local pre-commit hook example targeting `examples/synthetic-transcript.jsonl`.
-* `library_api.py`: synthetic Python library API example running profile, doctor, compare and schema validation.
+* `library_api.py`: synthetic Python library API example running profile, doctor, compare, multi session and schema validation.
 * `tokenizer_counter.py`: placeholder local tokenizer command example (word counter for interface proof only, not a provider tokenizer).
 
 See the [documentation index](../docs/README.md), [FAQ](../docs/faq.md) and
