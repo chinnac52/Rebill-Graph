@@ -41,6 +41,22 @@ _SINGLE_SESSION_OPTIONS = ("price_config", "user_token_counts",
                            "tokenizer_command")
 
 
+def _billing_warnings(reported_events, reported_turns, turns, totals,
+                      semantics):
+    warnings = []
+    if not reported_events:
+        warnings.append("No reported usage fields were found in any session, so billing buckets are unknown and token counts are estimates.")
+    elif reported_turns < turns:
+        warnings.append("Reported usage covers %d of %d turns across sessions, so billing totals are partial." % (reported_turns, turns))
+    if reported_events and totals["cache_read_tokens"] is None and totals["cache_write_tokens"] is None:
+        warnings.append("No cache read or cache write counters were reported in any session, so cache billing cannot be separated from uncached input.")
+    if len(semantics) > 1:
+        warnings.append("Multiple input semantics were detected across sessions. Buckets were normalised per event before aggregation.")
+    if totals["reasoning_tokens"] is not None:
+        warnings.append("Reasoning tokens are shown separately for visibility. They are not added again where they are already inside output.")
+    return warnings
+
+
 def _aggregate_billing(summaries, turns):
     """Sum per session billing buckets, keeping unknowns as null."""
     totals = {}
@@ -57,58 +73,34 @@ def _aggregate_billing(summaries, turns):
     def share(value):
         return round(value / total_input, 4) if value is not None and total_input else None
 
-    warnings = []
-    if not reported_events:
-        warnings.append("No reported usage fields were found in any session, so billing buckets are unknown and token counts are estimates.")
-    elif reported_turns < turns:
-        warnings.append("Reported usage covers %d of %d turns across sessions, so billing totals are partial." % (reported_turns, turns))
-    if reported_events and totals["cache_read_tokens"] is None and totals["cache_write_tokens"] is None:
-        warnings.append("No cache read or cache write counters were reported in any session, so cache billing cannot be separated from uncached input.")
     semantics = sorted({name for item in summaries
                         for name in item["billing"].get("input_semantics", [])})
-    if len(semantics) > 1:
-        warnings.append("Multiple input semantics were detected across sessions. Buckets were normalised per event before aggregation.")
-    if totals["reasoning_tokens"] is not None:
-        warnings.append("Reasoning tokens are shown separately for visibility. They are not added again where they are already inside output.")
-    return {
+    result = {
         "label": "reported usage normalised into billing buckets and summed across sessions. Null means not reported in any session, not zero.",
         "reported_usage_events": reported_events,
         "reported_turns": reported_turns,
         "turns": turns,
         "coverage_share": round(reported_turns / turns, 4) if turns else 0,
-        "uncached_input_tokens": totals["uncached_input_tokens"],
-        "cache_read_tokens": totals["cache_read_tokens"],
-        "cache_write_tokens": totals["cache_write_tokens"],
-        "total_input_tokens": total_input,
-        "output_tokens": totals["output_tokens"],
-        "reasoning_tokens": totals["reasoning_tokens"],
-        "total_tokens_reported": totals["total_tokens_reported"],
+    }
+    result.update(totals)
+    result.update({
         "cache_read_share_of_input": share(totals["cache_read_tokens"]),
         "cache_write_share_of_input": share(totals["cache_write_tokens"]),
         "uncached_share_of_input": share(totals["uncached_input_tokens"]),
         "input_semantics": semantics,
-        "warnings": warnings,
-    }
+        "warnings": _billing_warnings(reported_events, reported_turns,
+                                       turns, totals, semantics),
+    })
+    return result
 
 
-def profile_sessions(paths, options=None):
-    """Profile several transcript files as sessions and aggregate them.
-
-    paths is a sequence of two or more transcript paths, one session
-    per file, in the order given. Options mirror profile_transcript
-    for harness, suppression_config, near_threshold and near_limit,
-    plus top_cross_limit for the cross session repeat list. Price
-    config, user token counts and a tokenizer command describe one
-    transcript, so they are refused here rather than spread across
-    sessions. Returns a JSON ready dict. Raises ValueError for bad
-    input shape and FileNotFoundError for a missing transcript.
-    """
+def _validate_paths(paths):
     if isinstance(paths, (str, Path)):
         raise ValueError("paths must be a sequence of transcript paths, not a single path")
     try:
         path_list = [Path(item) for item in paths]
     except TypeError:
-        raise ValueError("paths must be a sequence of transcript paths")
+        raise ValueError("paths must be a sequence of transcript paths") from None
     if len(path_list) < 2:
         raise ValueError("multi session profile needs at least two transcript files")
     seen = {}
@@ -122,7 +114,10 @@ def profile_sessions(paths, options=None):
         seen[resolved] = position
         if not path.is_file():
             raise FileNotFoundError("Transcript not found: " + str(path))
+    return path_list
 
+
+def _validate_options(options):
     options = dict(options or {})
     for name in _SINGLE_SESSION_OPTIONS:
         if options.get(name):
@@ -134,11 +129,63 @@ def profile_sessions(paths, options=None):
     if isinstance(top_cross_limit, bool) or not isinstance(top_cross_limit, int) or top_cross_limit < 0:
         raise ValueError("top_cross_limit must be a non negative whole number")
     suppression = validate_suppression_config(options.get("suppression_config"))
-    suppressed_hashes = set(suppression["suppressed_hashes"])
+    return options, top_cross_limit, set(suppression["suppressed_hashes"])
 
-    profile_options = dict(options)
-    profile_options["_include_segment_index"] = True
 
+def _record_segments(segment_sessions, index, position, source):
+    for entry in index:
+        record = segment_sessions.setdefault(entry["hash"], {
+            "hash": entry["hash"],
+            "category": entry["category"],
+            "categories": set(),
+            "chars": entry["chars"],
+            "estimated_tokens": entry["estimated_tokens"],
+            "preview": entry["preview"],
+            "per_session": [],
+        })
+        record["categories"].add(entry["category"])
+        record["per_session"].append({
+            "session": position,
+            "source": source,
+            "category": entry["category"],
+            "chars": entry["chars"],
+            "estimated_tokens": entry["estimated_tokens"],
+            "occurrences": entry["occurrences"],
+            "first_turn": entry["first_turn"],
+        })
+
+
+def _session_summary(position, report):
+    return {
+        "session": position,
+        "source": report["source"],
+        "input_format": report["input_format"],
+        "turns": report["turns"],
+        "skipped_lines": report["skipped_lines"],
+        "deduped_stream_chunks": report["deduped_stream_chunks"],
+        "unique_segments": report["unique_segments"],
+        "total_chars": report["total_chars"],
+        "total_estimated_tokens": report["total_estimated_tokens"],
+        "share_of_combined_estimated_tokens": 0,
+        "categories": report["categories"],
+        "rebilled": {
+            "repeated_segments": report["rebilled"]["repeated_segments"],
+            "rebilled_estimated_tokens": report["rebilled"]["rebilled_estimated_tokens"],
+            "share_of_estimated_tokens": report["rebilled"]["share_of_estimated_tokens"],
+        },
+        "compaction_markers": len(report["compaction_turns"]),
+        "compaction_turns": report["compaction_turns"],
+        "reported_usage": report["reported_usage"],
+        "reported_usage_turns": report["reported_usage_turns"],
+        "billing": report["billing"],
+        "near_duplicate_groups": len(report["near_duplicates"]["groups"]),
+        "recommendations": len(report["recommendations"]),
+        "suppressed_rebilled_estimated_tokens":
+            report["suppression"]["suppressed_rebilled_estimated_tokens"],
+    }
+
+
+def _collect_sessions(path_list, profile_options):
     summaries = []
     segment_sessions = {}
     fingerprints = []
@@ -147,110 +194,70 @@ def profile_sessions(paths, options=None):
         index = report.pop("_segment_index")
         fingerprints.append(tuple(sorted(
             (entry["hash"], entry["occurrences"]) for entry in index)))
-        for entry in index:
-            record = segment_sessions.setdefault(entry["hash"], {
-                "hash": entry["hash"],
-                "category": entry["category"],
-                "categories": set(),
-                "chars": entry["chars"],
-                "estimated_tokens": entry["estimated_tokens"],
-                "preview": entry["preview"],
-                "per_session": [],
-            })
-            record["categories"].add(entry["category"])
-            record["per_session"].append({
-                "session": position,
-                "source": report["source"],
-                "category": entry["category"],
-                "chars": entry["chars"],
-                "estimated_tokens": entry["estimated_tokens"],
-                "occurrences": entry["occurrences"],
-                "first_turn": entry["first_turn"],
-            })
-        summaries.append({
-            "session": position,
-            "source": report["source"],
-            "input_format": report["input_format"],
-            "turns": report["turns"],
-            "skipped_lines": report["skipped_lines"],
-            "deduped_stream_chunks": report["deduped_stream_chunks"],
-            "unique_segments": report["unique_segments"],
-            "total_chars": report["total_chars"],
-            "total_estimated_tokens": report["total_estimated_tokens"],
-            "share_of_combined_estimated_tokens": 0,
-            "categories": report["categories"],
-            "rebilled": {
-                "repeated_segments": report["rebilled"]["repeated_segments"],
-                "rebilled_estimated_tokens": report["rebilled"]["rebilled_estimated_tokens"],
-                "share_of_estimated_tokens": report["rebilled"]["share_of_estimated_tokens"],
-            },
-            "compaction_markers": len(report["compaction_turns"]),
-            "compaction_turns": report["compaction_turns"],
-            "reported_usage": report["reported_usage"],
-            "reported_usage_turns": report["reported_usage_turns"],
-            "billing": report["billing"],
-            "near_duplicate_groups": len(report["near_duplicates"]["groups"]),
-            "recommendations": len(report["recommendations"]),
-            "suppressed_rebilled_estimated_tokens":
-                report["suppression"]["suppressed_rebilled_estimated_tokens"],
-        })
-
+        _record_segments(segment_sessions, index, position, report["source"])
+        summaries.append(_session_summary(position, report))
     total_tokens = sum(item["total_estimated_tokens"] for item in summaries)
-    total_turns = sum(item["turns"] for item in summaries)
     for item in summaries:
         item["share_of_combined_estimated_tokens"] = (
             round(item["total_estimated_tokens"] / total_tokens, 4)
             if total_tokens else 0)
+    return summaries, segment_sessions, fingerprints, total_tokens
 
+
+def _category_totals(summaries, total_tokens):
     category_totals = {}
     for category in CATEGORIES:
-        segments = sum(item["categories"].get(category, {}).get("segments", 0)
-                       for item in summaries)
-        if not segments:
+        sums = {}
+        for field in ("segments", "chars", "estimated_tokens"):
+            sums[field] = sum(
+                item["categories"].get(category, {}).get(field, 0)
+                for item in summaries)
+        if not sums["segments"]:
             continue
-        chars = sum(item["categories"].get(category, {}).get("chars", 0)
-                    for item in summaries)
-        tokens = sum(item["categories"].get(category, {}).get("estimated_tokens", 0)
-                     for item in summaries)
-        category_totals[category] = {
-            "segments": segments,
-            "chars": chars,
-            "estimated_tokens": tokens,
-            "share_of_estimated_tokens": round(tokens / total_tokens, 4) if total_tokens else 0,
-        }
+        sums["share_of_estimated_tokens"] = (
+            round(sums["estimated_tokens"] / total_tokens, 4)
+            if total_tokens else 0)
+        category_totals[category] = sums
+    return category_totals
 
+
+def _cross_item(record):
+    per_session = record["per_session"]
+    # First occurrence in each later session, priced with that
+    # session first occurrence estimate. Whitespace or case edits
+    # can make the same normalised segment differ by a token or
+    # two between sessions, and each session paid its own size.
+    cross_tokens = sum(entry["estimated_tokens"] for entry in per_session[1:])
+    within_tokens = sum(entry["estimated_tokens"] * (entry["occurrences"] - 1)
+                        for entry in per_session)
+    return {
+        "hash": record["hash"],
+        "category": record["category"],
+        "categories": sorted(record["categories"]),
+        "chars": record["chars"],
+        "estimated_tokens": record["estimated_tokens"],
+        "sessions_present": len(per_session),
+        "total_occurrences": sum(entry["occurrences"] for entry in per_session),
+        "occurrences_by_session": [
+            {"session": entry["session"], "source": entry["source"],
+             "occurrences": entry["occurrences"],
+             "first_turn": entry["first_turn"]}
+            for entry in per_session
+        ],
+        "within_session_rebilled_estimated_tokens": within_tokens,
+        "cross_session_first_occurrence_estimated_tokens": cross_tokens,
+        "combined_rebilled_estimated_tokens": within_tokens + cross_tokens,
+        "preview": record["preview"],
+    }
+
+
+def _cross_repeated(segment_sessions, suppressed_hashes):
     cross_repeated = []
     suppressed_cross = []
     for record in segment_sessions.values():
-        per_session = record["per_session"]
-        if len(per_session) < 2:
+        if len(record["per_session"]) < 2:
             continue
-        # First occurrence in each later session, priced with that
-        # session first occurrence estimate. Whitespace or case edits
-        # can make the same normalised segment differ by a token or
-        # two between sessions, and each session paid its own size.
-        cross_tokens = sum(entry["estimated_tokens"] for entry in per_session[1:])
-        within_tokens = sum(entry["estimated_tokens"] * (entry["occurrences"] - 1)
-                            for entry in per_session)
-        item = {
-            "hash": record["hash"],
-            "category": record["category"],
-            "categories": sorted(record["categories"]),
-            "chars": record["chars"],
-            "estimated_tokens": record["estimated_tokens"],
-            "sessions_present": len(per_session),
-            "total_occurrences": sum(entry["occurrences"] for entry in per_session),
-            "occurrences_by_session": [
-                {"session": entry["session"], "source": entry["source"],
-                 "occurrences": entry["occurrences"],
-                 "first_turn": entry["first_turn"]}
-                for entry in per_session
-            ],
-            "within_session_rebilled_estimated_tokens": within_tokens,
-            "cross_session_first_occurrence_estimated_tokens": cross_tokens,
-            "combined_rebilled_estimated_tokens": within_tokens + cross_tokens,
-            "preview": record["preview"],
-        }
+        item = _cross_item(record)
         if record["hash"] in suppressed_hashes:
             suppressed_cross.append(item)
         else:
@@ -259,23 +266,15 @@ def profile_sessions(paths, options=None):
         item["combined_rebilled_estimated_tokens"],
         item["cross_session_first_occurrence_estimated_tokens"],
         item["hash"]), reverse=True)
+    return cross_repeated, suppressed_cross
 
-    within_rebilled = sum(item["rebilled"]["rebilled_estimated_tokens"]
-                          for item in summaries)
-    cross_tokens_total = sum(
-        item["cross_session_first_occurrence_estimated_tokens"]
-        for item in cross_repeated)
-    combined_rebilled = within_rebilled + cross_tokens_total
-    reported_usage = Counter()
-    for item in summaries:
-        reported_usage.update(item["reported_usage"])
 
+def _session_warnings(summaries, fingerprints, skipped_total):
     warnings = []
     for item in summaries:
         if not item["total_estimated_tokens"]:
             warnings.append("Session %d (%s) has no profiled tokens. Check its format before trusting totals."
                             % (item["session"], item["source"]))
-    skipped_total = sum(item["skipped_lines"] for item in summaries)
     if skipped_total:
         warnings.append("%d lines or records were skipped across sessions. Skipped records can hide usage or tool output."
                         % skipped_total)
@@ -292,7 +291,69 @@ def profile_sessions(paths, options=None):
         if count > 1:
             warnings.append("%d sessions share the file name %s. Session numbers tell them apart in this report."
                             % (count, source))
+    return warnings
 
+
+def _totals(summaries, segment_sessions, category_totals, total_tokens,
+            within_rebilled, cross_tokens_total):
+    total_turns = sum(item["turns"] for item in summaries)
+    combined_rebilled = within_rebilled + cross_tokens_total
+    reported_usage = Counter()
+    for item in summaries:
+        reported_usage.update(item["reported_usage"])
+    return {
+        "sessions": len(summaries),
+        "turns": total_turns,
+        "skipped_lines": sum(item["skipped_lines"] for item in summaries),
+        "deduped_stream_chunks": sum(item["deduped_stream_chunks"] for item in summaries),
+        "unique_segments": len(segment_sessions),
+        "segment_occurrences": sum(
+            entry["occurrences"]
+            for record in segment_sessions.values()
+            for entry in record["per_session"]),
+        "total_chars": sum(item["total_chars"] for item in summaries),
+        "total_estimated_tokens": total_tokens,
+        "categories": category_totals,
+        "compaction_markers": sum(item["compaction_markers"] for item in summaries),
+        "reported_usage": dict(reported_usage),
+        "reported_usage_turns": sum(item["reported_usage_turns"] for item in summaries),
+        "billing": _aggregate_billing(summaries, total_turns),
+        "within_session_rebilled_estimated_tokens": within_rebilled,
+        "cross_session_first_occurrence_estimated_tokens": cross_tokens_total,
+        "combined_rebilled_estimated_tokens": combined_rebilled,
+        "combined_rebilled_share_of_estimated_tokens":
+            round(combined_rebilled / total_tokens, 4) if total_tokens else 0,
+    }
+
+
+def profile_sessions(paths, options=None):
+    """Profile several transcript files as sessions and aggregate them.
+
+    paths is a sequence of two or more transcript paths, one session
+    per file, in the order given. Options mirror profile_transcript
+    for harness, suppression_config, near_threshold and near_limit,
+    plus top_cross_limit for the cross session repeat list. Price
+    config, user token counts and a tokenizer command describe one
+    transcript, so they are refused here rather than spread across
+    sessions. Returns a JSON ready dict. Raises ValueError for bad
+    input shape and FileNotFoundError for a missing transcript.
+    """
+    path_list = _validate_paths(paths)
+    options, top_cross_limit, suppressed_hashes = _validate_options(options)
+    profile_options = dict(options)
+    profile_options["_include_segment_index"] = True
+    summaries, segment_sessions, fingerprints, total_tokens = \
+        _collect_sessions(path_list, profile_options)
+    cross_repeated, suppressed_cross = _cross_repeated(
+        segment_sessions, suppressed_hashes)
+    within_rebilled = sum(item["rebilled"]["rebilled_estimated_tokens"]
+                          for item in summaries)
+    cross_tokens_total = sum(
+        item["cross_session_first_occurrence_estimated_tokens"]
+        for item in cross_repeated)
+    totals = _totals(summaries, segment_sessions,
+                     _category_totals(summaries, total_tokens), total_tokens,
+                     within_rebilled, cross_tokens_total)
     return {
         "tool": "RebillGraph",
         "version": "0.9.0",
@@ -300,29 +361,7 @@ def profile_sessions(paths, options=None):
         "mode": "multi_session",
         "label": "estimated token totals across sessions the user named, with exact repeated segments across sessions. Repeated context is evidence to inspect, not automatic proof of waste.",
         "sessions": summaries,
-        "totals": {
-            "sessions": len(summaries),
-            "turns": total_turns,
-            "skipped_lines": skipped_total,
-            "deduped_stream_chunks": sum(item["deduped_stream_chunks"] for item in summaries),
-            "unique_segments": len(segment_sessions),
-            "segment_occurrences": sum(
-                entry["occurrences"]
-                for record in segment_sessions.values()
-                for entry in record["per_session"]),
-            "total_chars": sum(item["total_chars"] for item in summaries),
-            "total_estimated_tokens": total_tokens,
-            "categories": category_totals,
-            "compaction_markers": sum(item["compaction_markers"] for item in summaries),
-            "reported_usage": dict(reported_usage),
-            "reported_usage_turns": sum(item["reported_usage_turns"] for item in summaries),
-            "billing": _aggregate_billing(summaries, total_turns),
-            "within_session_rebilled_estimated_tokens": within_rebilled,
-            "cross_session_first_occurrence_estimated_tokens": cross_tokens_total,
-            "combined_rebilled_estimated_tokens": combined_rebilled,
-            "combined_rebilled_share_of_estimated_tokens":
-                round(combined_rebilled / total_tokens, 4) if total_tokens else 0,
-        },
+        "totals": totals,
         "cross_session": {
             "repeated_segments": len(cross_repeated),
             "segments_in_all_sessions": sum(
@@ -336,7 +375,8 @@ def profile_sessions(paths, options=None):
             "top_repeated": cross_repeated[:top_cross_limit],
             "label": "exact normalised hash matches present in at least two sessions. First occurrence tokens count the first occurrence in each later session only, so combined rebilled tokens never double count within session repeats. Near duplicates are grouped within each session only in this alpha.",
         },
-        "warnings": warnings,
+        "warnings": _session_warnings(summaries, fingerprints,
+                                      totals["skipped_lines"]),
         "privacy": "local only, no network, no telemetry, previews redacted and truncated, no transcript archive created",
         "limitations": [
             "Token counts are estimates unless transcripts carry reported usage fields.",

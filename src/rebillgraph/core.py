@@ -874,7 +874,7 @@ def run_user_tokenizer(command, path, timeout_seconds=10):
         try:
             argv = shlex.split(str(command))
         except ValueError as exc:
-            raise ValueError("invalid tokenizer command: " + str(exc))
+            raise ValueError("invalid tokenizer command: " + str(exc)) from None
     if not argv:
         raise ValueError("tokenizer command must not be empty")
     if (isinstance(timeout_seconds, bool)
@@ -886,11 +886,11 @@ def run_user_tokenizer(command, path, timeout_seconds=10):
             argv + [str(path)], capture_output=True, text=True,
             timeout=timeout_seconds, check=False)
     except FileNotFoundError:
-        raise ValueError("tokenizer command not found: " + argv[0])
+        raise ValueError("tokenizer command not found: " + argv[0]) from None
     except subprocess.TimeoutExpired:
-        raise ValueError("tokenizer command timed out after %s seconds" % timeout_seconds)
+        raise ValueError("tokenizer command timed out after %s seconds" % timeout_seconds) from None
     except OSError as exc:
-        raise ValueError("tokenizer command failed to start: " + str(exc))
+        raise ValueError("tokenizer command failed to start: " + str(exc)) from None
     output = (completed.stdout or "").strip()
     if completed.returncode != 0:
         detail = (completed.stderr or output)[:200]
@@ -910,7 +910,7 @@ def run_user_tokenizer(command, path, timeout_seconds=10):
         try:
             total = int(output)
         except ValueError:
-            raise ValueError("tokenizer command must print a whole number or JSON with total_tokens")
+            raise ValueError("tokenizer command must print a whole number or JSON with total_tokens") from None
     if isinstance(total, bool) or not isinstance(total, (int, float)) or total < 0 or int(total) != total:
         raise ValueError("tokenizer total_tokens must be a non negative whole number")
     return {"command_name": Path(argv[0]).name or argv[0],

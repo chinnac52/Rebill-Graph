@@ -66,6 +66,72 @@ def main(argv=None):
         return 1
 
 
+
+def _load_suppression_config(value):
+    """Return (config, error_message) for a suppression config path."""
+    try:
+        return json.loads(Path(value).read_text(encoding="utf-8-sig")), None
+    except Exception as exc:
+        return None, "Invalid suppression config: " + str(exc) + "\n"
+
+
+def _parse_sessions_args(args):
+    """Return (paths, output_format, profile_options) or (None, None, code)."""
+    paths = []
+    output_format = "human"
+    profile_options = {}
+    for item in args[1:]:
+        key = item.split("=", 1)[0] if "=" in item else ""
+        if key not in ("format", "harness", "suppress", "limit"):
+            paths.append(Path(item))
+            continue
+        value = item.split("=", 1)[1]
+        if key == "format":
+            if value.lower() not in ("human", "json", "markdown"):
+                sys.stderr.write("Unknown sessions format: " + value + "\n")
+                return None, None, 2
+            output_format = value.lower()
+        elif key == "harness":
+            profile_options["harness"] = value
+        elif key == "limit":
+            try:
+                profile_options["top_cross_limit"] = int(value)
+            except ValueError:
+                sys.stderr.write("Invalid sessions limit: " + item + "\n")
+                return None, None, 2
+        else:
+            config, error = _load_suppression_config(value)
+            if error:
+                sys.stderr.write(error)
+                return None, None, 2
+            profile_options["suppression_config"] = config
+    return paths, output_format, profile_options
+
+
+def _sessions_command(args):
+    paths, output_format, profile_options = _parse_sessions_args(args)
+    if paths is None:
+        return profile_options
+    if len(paths) < 2:
+        sys.stderr.write("Usage: rebill sessions <session1> <session2> [more sessions...] [format=json|markdown]\n")
+        return 2
+    for candidate in paths:
+        if not candidate.is_file():
+            sys.stderr.write("Transcript not found: " + str(candidate) + "\n")
+            return 2
+    try:
+        report = profile_sessions(paths, profile_options)
+    except (OSError, ValueError) as exc:
+        sys.stderr.write("Sessions failed: " + str(exc) + "\n")
+        return 2
+    if output_format == "json":
+        sys.stdout.write(json.dumps(report, indent=2) + "\n")
+    elif output_format == "markdown":
+        sys.stdout.write(render_sessions_markdown(report))
+    else:
+        sys.stdout.write(render_sessions_human(report))
+    return 0
+
 def _main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in ("help", "-h", "--help", "h"):
@@ -103,9 +169,10 @@ def _main(argv=None):
                     elif key=="harness": options["harness"]=value
                     elif key=="tokenizer-command": options["tokenizer_command"]=value
                     elif key=="suppress":
-                        try: options["suppression_config"]=json.loads(Path(value).read_text(encoding="utf-8-sig"))
-                        except Exception as exc:
-                            sys.stderr.write("Invalid suppression config: "+str(exc)+"\n");return 2
+                        config, error = _load_suppression_config(value)
+                        if error:
+                            sys.stderr.write(error);return 2
+                        options["suppression_config"] = config
                     else:
                         sys.stderr.write("Unknown profile option: "+key+"\n");return 2
                 except ValueError:
@@ -185,9 +252,10 @@ def _main(argv=None):
             if extra.lower() in ("human","json"): output_format=extra.lower()
             elif extra.startswith("harness="): profile_options["harness"]=extra.split("=",1)[1]
             elif extra.startswith("suppress="):
-                try: profile_options["suppression_config"]=json.loads(Path(extra.split("=",1)[1]).read_text(encoding="utf-8-sig"))
-                except Exception as exc:
-                    sys.stderr.write("Invalid suppression config: "+str(exc)+"\n");return 2
+                config, error = _load_suppression_config(extra.split("=",1)[1])
+                if error:
+                    sys.stderr.write(error);return 2
+                profile_options["suppression_config"] = config
             else:
                 sys.stderr.write("Unknown compare option: "+extra+"\n");return 2
         try: comparison=compare_transcripts(before,after,{"before_options":profile_options,"after_options":profile_options})
@@ -199,41 +267,7 @@ def _main(argv=None):
             sys.stdout.write(render_compare_human(comparison))
         return 0
     if command in ("sessions", "multi-session"):
-        paths=[];output_format="human";profile_options={}
-        for item in args[1:]:
-            key = item.split("=",1)[0] if "=" in item else ""
-            if key in ("format","harness","suppress","limit"):
-                value=item.split("=",1)[1]
-                if key=="format":
-                    if value.lower() not in ("human","json","markdown"):
-                        sys.stderr.write("Unknown sessions format: "+value+"\n");return 2
-                    output_format=value.lower()
-                elif key=="harness": profile_options["harness"]=value
-                elif key=="limit":
-                    try: profile_options["top_cross_limit"]=int(value)
-                    except ValueError:
-                        sys.stderr.write("Invalid sessions limit: "+item+"\n");return 2
-                else:
-                    try: profile_options["suppression_config"]=json.loads(Path(value).read_text(encoding="utf-8-sig"))
-                    except Exception as exc:
-                        sys.stderr.write("Invalid suppression config: "+str(exc)+"\n");return 2
-            else:
-                paths.append(Path(item))
-        if len(paths) < 2:
-            sys.stderr.write("Usage: rebill sessions <session1> <session2> [more sessions...] [format=json|markdown]\n");return 2
-        for candidate in paths:
-            if not candidate.is_file():
-                sys.stderr.write("Transcript not found: "+str(candidate)+"\n");return 2
-        try: report=profile_sessions(paths,profile_options)
-        except (OSError,ValueError) as exc:
-            sys.stderr.write("Sessions failed: "+str(exc)+"\n");return 2
-        if output_format=="json":
-            sys.stdout.write(json.dumps(report,indent=2)+"\n")
-        elif output_format=="markdown":
-            sys.stdout.write(render_sessions_markdown(report))
-        else:
-            sys.stdout.write(render_sessions_human(report))
-        return 0
+        return _sessions_command(args)
     if command == "check":
         if len(args)<2:
             sys.stderr.write("Missing transcript path. Run: rebill help\n");return 2
