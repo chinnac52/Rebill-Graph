@@ -257,6 +257,59 @@
               "additionalProperties": false
             }
           },
+          "tool_call_labels": {
+            "type": "object",
+            "properties": {
+              "calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "distinct_tools": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimated_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "top_tools": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "calls": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "estimated_tokens": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "calls",
+                    "estimated_tokens"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "calls",
+              "distinct_tools",
+              "estimated_tokens",
+              "top_tools",
+              "label"
+            ],
+            "additionalProperties": false
+          },
           "rebilled": {
             "type": "object",
             "properties": {
@@ -498,6 +551,7 @@
           "total_estimated_tokens",
           "share_of_combined_estimated_tokens",
           "categories",
+          "tool_call_labels",
           "rebilled",
           "compaction_markers",
           "compaction_turns",
@@ -578,6 +632,28 @@
             ],
             "additionalProperties": false
           }
+        },
+        "tool_call_labels": {
+          "type": "object",
+          "properties": {
+            "calls": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "estimated_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "calls",
+            "estimated_tokens",
+            "label"
+          ],
+          "additionalProperties": false
         },
         "compaction_markers": {
           "type": "integer",
@@ -792,6 +868,7 @@
         "total_chars",
         "total_estimated_tokens",
         "categories",
+        "tool_call_labels",
         "compaction_markers",
         "reported_usage",
         "reported_usage_turns",
