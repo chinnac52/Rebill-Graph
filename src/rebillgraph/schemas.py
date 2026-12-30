@@ -76,6 +76,24 @@ _DEFS = {
     }),
 }
 
+_TOOL_CALL_LABELS_SCHEMA = _obj({
+    "calls": _NONNEG_INT,
+    "distinct_tools": _NONNEG_INT,
+    "estimated_tokens": _NONNEG_INT,
+    "top_tools": _arr(_obj({
+        "name": _STRING,
+        "calls": _NONNEG_INT,
+        "estimated_tokens": _NONNEG_INT,
+    })),
+    "label": _STRING,
+})
+
+_TOOL_CALL_LABEL_TOTALS_SCHEMA = _obj({
+    "calls": _NONNEG_INT,
+    "estimated_tokens": _NONNEG_INT,
+    "label": _STRING,
+})
+
 PROFILE_SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/profile-0.9.schema.json",
@@ -125,6 +143,7 @@ PROFILE_SCHEMA = {
                 "share_of_estimated_tokens": _SHARE,
             }),
         },
+        "tool_call_labels": _TOOL_CALL_LABELS_SCHEMA,
         "compaction_turns": _arr(_NONNEG_INT),
         "rebilled": _obj({
             "repeated_segments": _NONNEG_INT,
@@ -394,6 +413,7 @@ SESSIONS_SCHEMA = {
             "total_estimated_tokens": _NONNEG_INT,
             "share_of_combined_estimated_tokens": _SHARE,
             "categories": _CATEGORIES_SCHEMA,
+            "tool_call_labels": _TOOL_CALL_LABELS_SCHEMA,
             "rebilled": _obj({
                 "repeated_segments": _NONNEG_INT,
                 "rebilled_estimated_tokens": _NONNEG_INT,
@@ -418,6 +438,7 @@ SESSIONS_SCHEMA = {
             "total_chars": _NONNEG_INT,
             "total_estimated_tokens": _NONNEG_INT,
             "categories": _CATEGORIES_SCHEMA,
+            "tool_call_labels": _TOOL_CALL_LABEL_TOTALS_SCHEMA,
             "compaction_markers": _NONNEG_INT,
             "reported_usage": {"type": "object", "additionalProperties": _NONNEG_INT},
             "reported_usage_turns": _NONNEG_INT,
