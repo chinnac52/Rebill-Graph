@@ -18,6 +18,9 @@ the named resource caused the cost, and rows can overlap.
   transcript.
 * MCP overhead: MCP tool names plus schema shaped segments. Schema overhead
   repeats by design in many harnesses and may already be cache read.
+  Structured tool call labels are excluded from attribution, so calling
+  an MCP tool is not itself schema overhead. Call counts appear in the
+  tool_call_labels aggregate instead.
 * Duplicate instructions: instruction shaped system or user segments repeated
   exactly. Safety and style rules may repeat intentionally.
 * Repository context: well known repository files such as AGENTS.md and

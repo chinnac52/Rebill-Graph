@@ -15,13 +15,13 @@ Accepted role keys: role, type, speaker, kind. Accepted text keys: content, text
 
 ## Claude Code style shape
 
-Nested message objects with content blocks are supported. Text blocks keep the message role. Tool result blocks become tool output. Tool use blocks become a short assistant tool call segment. Message usage is reported separately.
+Nested message objects with content blocks are supported. Text blocks keep the message role. Tool result blocks become tool output. Tool use blocks become a name only assistant tool call label, without arguments. Labels count toward totals and a tool_call_labels aggregate, never toward repeated segment evidence. See method.md. Message usage is reported separately.
 
 Synthetic example: examples/claude-code-style.jsonl.
 
 ## Codex style shape
 
-Response item payloads are supported. Message payloads use role and input_text or output_text blocks. Function call output becomes tool output. Event token count payloads contribute reported usage.
+Response item payloads are supported. Message payloads use role and input_text or output_text blocks. Function call payloads become name only tool call labels, without arguments, and function call output becomes tool output. Event token count payloads contribute reported usage.
 
 Synthetic example: examples/codex-style.jsonl.
 
@@ -39,7 +39,7 @@ Synthetic fixture support for composer bubbles with human and ai types, toolResu
 
 ## OpenAI messages array JSON
 
-A JSON object with a messages array, or a bare array of message objects. Tool calls become short assistant tool call segments. Tool role messages become tool output. Example: examples/openai-messages.json.
+A JSON object with a messages array, or a bare array of message objects. Tool calls become name only assistant tool call labels, without arguments. Tool role messages become tool output. Example: examples/openai-messages.json.
 
 ## Anthropic messages array JSON
 

@@ -8,6 +8,14 @@ Adapters convert generic, Claude Code style and Codex style records into turns w
 
 Turn text splits into paragraph segments. Each segment is normalised by lowercasing and collapsing whitespace, then hashed with SHA 256. First occurrence is new context. Later exact occurrences add estimated tokens to rebilled estimated tokens.
 
+## Tool call labels
+
+Structured tool calls, meaning Anthropic tool_use blocks, OpenAI tool_calls and Codex function_call payloads, become name only assistant labels such as "Tool call: Bash". Arguments are not profiled, because they can carry commands, file contents and secrets and their shapes vary by harness.
+
+A name only label cannot prove a repeated call, since twenty calls to one tool usually carry twenty different arguments. Labels therefore count toward turns, category totals and total estimated tokens, and are reported in a tool_call_labels aggregate with calls, distinct tools, estimated tokens and top tools, but they never enter the segment index. That keeps them out of exact repeats, near duplicate groups, compaction reread, file, skill and MCP attribution and multi session cross repeats. Before this rule, twenty distinct Bash calls reported as one segment repeated twenty times, and repeated MCP tool names counted as MCP schema overhead.
+
+The trade off is explicit: genuinely identical calls are not flagged as repeats either, because the profiler cannot tell them apart from different calls without profiling arguments. Tool output is unaffected, so repeated logs and test output are still detected. Genuine transcript text that happens to read "Tool call: Bash" is not a structured label and is profiled like any other text. Unique segment counts and multi session segment occurrences count profiled segments only, so they exclude labels, while category segment counts include them.
+
 ## Near duplicates
 
 Unique segments are grouped greedily against representatives in the same category using token set Jaccard similarity. Default threshold is 0.85. Pure number tokens are ignored for similarity so line number changes do not hide repeated logs. This is lexical grouping, not semantic understanding.
@@ -42,7 +50,10 @@ very first one across all sessions. Suppressed segment hashes are
 excluded from both parts and reported separately.
 
 Cross session repeats are exact normalised hash matches only in this
-alpha. Near duplicate grouping stays within each session. A segment
+alpha. Near duplicate grouping stays within each session. Tool call
+labels are summed in the totals aggregate and never count as cross
+session repeats, so a tool used in every session is not by itself
+repeat evidence. A segment
 repeated in every session, such as a system prefix or repository
 rules, may be intentional. Pricing, user supplied token counts and a
 tokenizer command describe one transcript, so multi session mode
