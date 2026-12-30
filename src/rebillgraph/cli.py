@@ -8,7 +8,7 @@ from pathlib import Path
 from . import __version__
 from .adapters import discover_transcripts
 from .schemas import get_schema
-from .core import check_budget, compare_transcripts, doctor_transcript, profile_transcript, redact_text, render_annotations, render_check_markdown, render_compare_human, render_doctor_human, render_flame, render_html, render_human, render_markdown, render_sarif, segment_hash
+from .core import _validated_regular_file, check_budget, compare_transcripts, doctor_transcript, profile_transcript, redact_text, render_annotations, render_check_markdown, render_compare_human, render_doctor_human, render_flame, render_html, render_human, render_markdown, render_sarif, segment_hash
 from .sessions import profile_sessions, render_sessions_human, render_sessions_markdown
 
 HELP = """RebillGraph alpha: local profiler for coding agent context rebilling.
@@ -67,10 +67,59 @@ def main(argv=None):
 
 
 
+
+def _input_file(raw, label="Transcript"):
+    """Return (resolved_path, error) for a user named input file.
+
+    Paths are canonicalised and must name a regular file. A transcript
+    outside the working directory is legitimate for a local tool, but a
+    directory, device or FIFO is refused before anything is opened.
+    """
+    try:
+        return _validated_regular_file(raw), None
+    except FileNotFoundError:
+        return None, label + " not found: " + str(raw) + "\n"
+    except IsADirectoryError:
+        return None, label + " is a directory: " + str(raw) + "\n"
+    except (OSError, ValueError) as exc:
+        return None, str(exc) + "\n"
+
+
+def _is_file_quiet(raw):
+    try:
+        return Path(raw).is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def _export_output_file(raw, source):
+    """Validate the HTML report destination and return its resolved path.
+
+    Export is the only command that writes a file, so it gets the
+    strictest checks: an .html name, no symlink, no directory or special
+    file, and never the transcript itself. That stops a crafted output
+    argument from overwriting a config file, a script or the source
+    transcript with report HTML.
+    """
+    if "\x00" in raw:
+        raise ValueError("path must not contain a null byte")
+    output = Path(raw)
+    if output.suffix.lower() not in (".html", ".htm"):
+        raise ValueError("Export output must be an .html file: " + raw)
+    if output.is_symlink():
+        raise ValueError("Refusing to write through a symlink: " + raw)
+    resolved = output.resolve()
+    if resolved == source:
+        raise ValueError("Output must not overwrite the transcript.")
+    if resolved.exists() and not resolved.is_file():
+        raise ValueError("Export output is not a regular file: " + raw)
+    return resolved
+
+
 def _load_suppression_config(value):
     """Return (config, error_message) for a suppression config path."""
     try:
-        return json.loads(Path(value).read_text(encoding="utf-8-sig")), None
+        return json.loads(_validated_regular_file(value).read_text(encoding="utf-8-sig")), None
     except Exception as exc:
         return None, "Invalid suppression config: " + str(exc) + "\n"
 
@@ -83,7 +132,7 @@ def _parse_sessions_args(args):
     for item in args[1:]:
         key = item.split("=", 1)[0] if "=" in item else ""
         if key not in ("format", "harness", "suppress", "limit"):
-            paths.append(Path(item))
+            paths.append(item)
             continue
         value = item.split("=", 1)[1]
         if key == "format":
@@ -115,10 +164,14 @@ def _sessions_command(args):
     if len(paths) < 2:
         sys.stderr.write("Usage: rebill sessions <session1> <session2> [more sessions...] [format=json|markdown]\n")
         return 2
+    resolved_paths = []
     for candidate in paths:
-        if not candidate.is_file():
-            sys.stderr.write("Transcript not found: " + str(candidate) + "\n")
+        resolved, error = _input_file(candidate)
+        if error:
+            sys.stderr.write(error)
             return 2
+        resolved_paths.append(resolved)
+    paths = resolved_paths
     try:
         report = profile_sessions(paths, profile_options)
     except (OSError, ValueError) as exc:
@@ -147,9 +200,9 @@ def _main(argv=None):
         if len(args) < 2:
             sys.stderr.write("Missing transcript path. Run: rebill help\n")
             return 2
-        path = Path(args[1])
-        if not path.is_file():
-            sys.stderr.write("Transcript not found: " + str(path) + "\n")
+        path, error = _input_file(args[1])
+        if error:
+            sys.stderr.write(error)
             return 2
         output_format=args[2].lower() if len(args)>=3 else "human"
         if output_format not in ("human","json","flame","html","markdown"):
@@ -157,7 +210,7 @@ def _main(argv=None):
         options={}
         user_counts={}
         for extra in args[3:]:
-            if "=" in extra and not Path(extra).is_file():
+            if "=" in extra and not _is_file_quiet(extra):
                 key,value=extra.split("=",1)
                 try:
                     if key=="tokens": user_counts["total_tokens"]=int(value)
@@ -178,7 +231,7 @@ def _main(argv=None):
                 except ValueError:
                     sys.stderr.write("Invalid profile option value: "+extra+"\n");return 2
             else:
-                try: options["price_config"]=json.loads(Path(extra).read_text(encoding="utf-8-sig"))
+                try: options["price_config"]=json.loads(_validated_regular_file(extra).read_text(encoding="utf-8-sig"))
                 except Exception as exc:
                     sys.stderr.write("Invalid price config: "+str(exc)+"\n");return 2
         if user_counts: options["user_token_counts"]=user_counts
@@ -208,9 +261,10 @@ def _main(argv=None):
     if command == "doctor":
         if len(args) < 2 or len(args) > 3:
             sys.stderr.write("Usage: rebill doctor <transcript> [json]\n");return 2
-        path = Path(args[1])
-        if not path.is_file():
-            sys.stderr.write("Transcript not found: " + str(path) + "\n");return 2
+        path, error = _input_file(args[1])
+        if error:
+            sys.stderr.write(error)
+            return 2
         output_format = args[2].lower() if len(args) >= 3 else "human"
         if output_format not in ("human", "json"):
             sys.stderr.write("Unknown doctor format: " + output_format + "\n");return 2
@@ -226,14 +280,11 @@ def _main(argv=None):
     if command == "export":
         if len(args) != 3:
             sys.stderr.write("Usage: rebill export <transcript> <report.html>\n");return 2
-        source=Path(args[1]);output=Path(args[2])
-        if not source.is_file():
-            sys.stderr.write("Transcript not found: "+str(source)+"\n");return 2
-        if output.is_symlink():
-            sys.stderr.write("Refusing to write through a symlink: "+str(output)+"\n");return 2
+        source, error = _input_file(args[1])
+        if error:
+            sys.stderr.write(error);return 2
         try:
-            if source.resolve() == output.resolve():
-                sys.stderr.write("Output must not overwrite the transcript.\n");return 2
+            output = _export_output_file(args[2], source)
             output.parent.mkdir(parents=True,exist_ok=True)
             output.write_text(render_html(profile_transcript(source)),encoding="utf-8")
         except (OSError,ValueError) as exc:
@@ -243,10 +294,12 @@ def _main(argv=None):
     if command == "compare":
         if len(args) < 3:
             sys.stderr.write("Usage: rebill compare <before> <after> [json]\n");return 2
-        before=Path(args[1]);after=Path(args[2])
-        for candidate in (before,after):
-            if not candidate.is_file():
-                sys.stderr.write("Transcript not found: "+str(candidate)+"\n");return 2
+        before, error = _input_file(args[1])
+        if error:
+            sys.stderr.write(error);return 2
+        after, error = _input_file(args[2])
+        if error:
+            sys.stderr.write(error);return 2
         output_format="human"; profile_options={}
         for extra in args[3:]:
             if extra.lower() in ("human","json"): output_format=extra.lower()
@@ -271,9 +324,9 @@ def _main(argv=None):
     if command == "check":
         if len(args)<2:
             sys.stderr.write("Missing transcript path. Run: rebill help\n");return 2
-        path=Path(args[1])
-        if not path.is_file():
-            sys.stderr.write("Transcript not found: "+str(path)+"\n");return 2
+        path, error = _input_file(args[1])
+        if error:
+            sys.stderr.write(error);return 2
         limits={};output_format="json"
         for item in args[2:]:
             if "=" not in item:
@@ -319,9 +372,9 @@ def _main(argv=None):
         if len(args) != 2:
             sys.stderr.write("Missing file path. Run: rebill help\n")
             return 2
-        path = Path(args[1])
-        if not path.is_file():
-            sys.stderr.write("File not found: " + str(path) + "\n")
+        path, error = _input_file(args[1], label="File")
+        if error:
+            sys.stderr.write(error)
             return 2
         try: text=path.read_text(encoding="utf-8-sig", errors="replace")
         except OSError as exc:

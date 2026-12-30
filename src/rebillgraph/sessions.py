@@ -26,7 +26,8 @@ repeats are exact normalised hash matches only.
 from collections import Counter
 from pathlib import Path
 
-from .core import CATEGORIES, _safe_display, profile_transcript
+from .core import CATEGORIES, _safe_display, _validated_regular_file
+from .core import profile_transcript
 from .core import validate_suppression_config
 
 _BILLING_KEYS = ("uncached_input_tokens", "cache_read_tokens",
@@ -98,22 +99,26 @@ def _validate_paths(paths):
     if isinstance(paths, (str, Path)):
         raise ValueError("paths must be a sequence of transcript paths, not a single path")
     try:
-        path_list = [Path(item) for item in paths]
+        raw_list = list(paths)
     except TypeError:
         raise ValueError("paths must be a sequence of transcript paths") from None
-    if len(path_list) < 2:
+    if len(raw_list) < 2:
         raise ValueError("multi session profile needs at least two transcript files")
+    path_list = []
     seen = {}
-    for position, path in enumerate(path_list, start=1):
-        resolved = path.resolve()
+    for position, item in enumerate(raw_list, start=1):
+        try:
+            resolved = _validated_regular_file(item)
+        except FileNotFoundError:
+            raise FileNotFoundError(
+                "Transcript not found: " + str(item)) from None
         if resolved in seen:
             raise ValueError(
                 "duplicate session file: sessions %d and %d name the same file (%s). "
                 "Pass each transcript once so totals are not double counted."
-                % (seen[resolved], position, path.name))
+                % (seen[resolved], position, resolved.name))
         seen[resolved] = position
-        if not path.is_file():
-            raise FileNotFoundError("Transcript not found: " + str(path))
+        path_list.append(resolved)
     return path_list
 
 

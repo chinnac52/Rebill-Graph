@@ -9,8 +9,10 @@ import hashlib
 import html
 import json
 import math
+import os
 import re
 import shlex
+import stat
 import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -56,6 +58,28 @@ SECRET_PATTERNS = [
 ]
 
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+
+def _validated_regular_file(path):
+    """Resolve a user named input path and require a regular file.
+
+    The command line user chooses which transcript to profile, so an
+    absolute path outside the working directory is legitimate. What is
+    not legitimate is a directory, device, FIFO or other special file:
+    those can block the profiler or expose data that is not a transcript
+    file. Canonicalising with resolve() also collapses any ".." parts
+    and symlinks before the file is opened, so the path that is checked
+    is the path that is read.
+    """
+    if isinstance(path, (str, bytes, os.PathLike)) and "\x00" in str(path):
+        raise ValueError("path must not contain a null byte")
+    candidate = Path(path)
+    resolved = candidate.resolve()
+    info = resolved.stat()
+    if stat.S_ISDIR(info.st_mode):
+        raise IsADirectoryError(str(candidate))
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("not a regular file: " + candidate.name)
+    return resolved
 
 
 def _safe_display(text):
@@ -774,8 +798,7 @@ def load_input(path):
     a limited fallback: role prefixes are recognised, otherwise paragraphs
     are treated as other category turns.
     """
-    file_path=Path(path)
-    if file_path.is_dir(): raise IsADirectoryError(str(file_path))
+    file_path=_validated_regular_file(path)
     raw=file_path.read_text(encoding="utf-8-sig",errors="replace")
     stripped=raw.strip()
     if not stripped: return [],0,"empty"
@@ -837,7 +860,7 @@ def iter_jsonl_records(path, skipped_counter):
     skipped_counter is a one item list incremented for malformed lines, so
     callers keep an exact skipped count while streaming large transcripts.
     """
-    with Path(path).open("r", encoding="utf-8-sig", errors="replace") as handle:
+    with _validated_regular_file(path).open("r", encoding="utf-8-sig", errors="replace") as handle:
         for line in handle:
             line = line.strip()
             if not line:
@@ -1273,7 +1296,7 @@ def render_compare_human(comparison):
 
 def profile_transcript(path,options=None):
     """Profile a JSONL transcript file and return a JSON ready dict."""
-    file_path = Path(path)
+    file_path = _validated_regular_file(path)
     options=options or {}
     def ratio_option(name, default, allow_zero):
         value = options.get(name, default)

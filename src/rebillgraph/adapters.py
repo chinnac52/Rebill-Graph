@@ -62,7 +62,9 @@ def discover_transcripts(directory, max_depth=3, limit=200):
     Metadata only: path, size and suffix. Content is never read. Symlinked
     directories are not followed, so discovery stays inside the named tree.
     """
-    root = Path(directory)
+    if isinstance(directory, (str, bytes, os.PathLike)) and "\x00" in str(directory):
+        raise ValueError("path must not contain a null byte")
+    root = Path(directory).resolve()
     if not root.is_dir():
         raise ValueError("discovery directory not found: %s" % (directory,))
     if (isinstance(max_depth, bool) or not isinstance(max_depth, int)
