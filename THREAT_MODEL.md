@@ -14,7 +14,7 @@
 * Misleading savings claims: token method is published, estimates are labelled, reported usage is separate, and no pricing database ships in alpha.
 * False waste accusations: reports state that repeated segments may repeat by design, especially system prefixes.
 * HTML injection through previews: previews are redacted, truncated and HTML escaped. Reports contain no scripts or external assets.
-* Output path abuse: HTML export refuses source overwrite and symlink output. Users still choose the destination and must protect it.
+* Output path abuse: HTML export requires an .html output name and refuses source overwrite, including through ".." aliases, and symlink output. Input paths are canonicalised and must be regular files, so directories, devices and FIFOs are refused. Users still choose the destination and must protect it.
 * Parser denial of service: malformed lines are skipped, seeded fuzz tests cover mixed shapes, and a 20000 turn performance test guards large input handling. Very large files can still consume memory because input is read fully in alpha.
 * Dependency risk: no runtime dependencies. Build tooling is setuptools only.
 * User tokenizer command: runs only when explicitly supplied, without a shell, with a timeout and the transcript path as the final argument. The command is outside RebillGraph control and can read the transcript, so users must only run trusted commands.

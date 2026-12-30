@@ -16,6 +16,7 @@ Please do not open a public issue with exploit details, real transcripts or secr
 * Report output can reveal structure and repeated content from a transcript. Treat reports as sensitive as the source transcript.
 * HTML reports escape transcript previews, contain no scripts and load no external assets.
 * HTML export refuses to overwrite the source transcript and refuses to write through a symlink.
+* Input paths are canonicalised and must be regular files. Directories, devices and FIFOs are refused. HTML export requires an .html output name.
 * Runtime dependencies: none. Python standard library only. Build dependency: setuptools.
 * Security audit on 25 Dec 2026 found no network imports in the package source. Seeded fuzz tests cover malformed JSON, mixed shapes and unexpected field types.
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* Path validation hardening: user named input paths are canonicalised
+  and must be regular files, so directories, devices and FIFOs are
+  refused before opening. HTML export now requires an .html output
+  name and still refuses symlink output and overwriting the source
+  transcript, including through ".." aliases.
 * Tool call label noise reduction: structured tool calls (Anthropic
   tool_use blocks, OpenAI tool_calls and Codex function_call payloads)
   are profiled as name only labels without arguments, and a repeated
