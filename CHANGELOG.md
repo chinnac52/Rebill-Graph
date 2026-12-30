@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+* Tool call label noise reduction: structured tool calls (Anthropic
+  tool_use blocks, OpenAI tool_calls and Codex function_call payloads)
+  are profiled as name only labels without arguments, and a repeated
+  tool name alone no longer counts as repeated context. Labels still
+  count toward turns, categories and total estimated tokens, and are
+  reported as a tool_call_labels aggregate with calls, distinct tools,
+  estimated tokens and top tools, in single and multi session output.
+  They are excluded from exact and near duplicate repeats, compaction
+  reread, file, skill and MCP attribution and cross session repeats,
+  so twenty distinct calls to one tool no longer report as one
+  segment repeated twenty times, and an MCP tool name no longer
+  counts as MCP schema overhead. Genuine transcript text with the
+  same wording is still profiled normally. Because arguments are not
+  profiled, genuinely identical calls are not flagged as repeats
+  either. Profile and sessions JSON schemas gain the new field.
 * Multi session profile mode: rebill sessions takes two or more
   transcript files, one session per file, and reports a per session
   breakdown, combined category and billing totals, and exact segments

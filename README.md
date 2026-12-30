@@ -2,34 +2,65 @@
 
 **See what your coding agent keeps paying to reread.**
 
-RebillGraph is a free, local first coding agent context profiler for Claude Code, Codex, Cursor and generic JSONL transcripts. Use it to inspect Claude Code token usage, Codex token usage and Cursor context usage at segment level. It maps repeated context, tool output rebilling, system prefix repetition, near duplicate segments, prompt cache evidence and compaction markers, so you can see where your context window and token budget actually go, without uploading prompts or code.
+RebillGraph is a free, local first profiler for coding agent
+transcripts. Point it at a Claude Code, Codex, Cursor or generic
+JSONL transcript you already have, and it maps which exact
+segments kept coming back turn after turn: repeated tool output,
+system prefix repetition, near duplicates, compaction markers and
+prompt cache evidence. Nothing is uploaded. No account, no
+network calls, no telemetry.
 
 ![Status alpha](https://img.shields.io/badge/status-alpha-orange)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-green)
 ![Python 3.10 plus](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Local only](https://img.shields.io/badge/privacy-local%20only-purple)
 
-Status: alpha version 0.9.0. No savings guarantee. Repeated context is evidence to inspect, not automatic proof of waste.
+Status: alpha, version 0.9.0, MIT licence, Python 3.10 or newer.
+Token counts are estimates unless your transcript carries reported
+usage. Repeated context is evidence to inspect, not automatic
+proof of waste, and there is no savings guarantee.
 
 ## Try it in 30 seconds
 
-Distributed through GitHub only. Install straight from GitHub, Python 3.10 or newer:
+Clone and run the bundled synthetic example. No install needed,
+nothing uploaded:
 
-    python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git"
-    rebill version
+```bash
+git clone https://github.com/chinnac52/Rebill-Graph.git
+cd Rebill-Graph
+PYTHONPATH=src python3 -m rebillgraph profile examples/synthetic-transcript.jsonl
+```
 
-Then profile a transcript you already have. Nothing is uploaded:
+Excerpt of the real output from that synthetic example, run on
+30 Dec 2026. These are made up example numbers, not user data:
 
-    rebill profile path/to/your-transcript.jsonl
-    rebill doctor path/to/your-transcript.jsonl
+```text
+Turns: 10  Skipped lines: 0  Unique segments: 8
+Total estimated tokens: 254 (estimate: ceil(chars / 4) per segment, unless reported usage is present below)
+  tool_output: 3 segments, 78 estimated tokens, 30.7% of estimated total
+Rebilled repeated context: 2 repeated segments, 64 estimated tokens, 25.2% of estimated total
+Top repeated segments:
+  [0a9acc5b2a0af812] tool_output, 2 occurrences, first turn 3, 30 rebilled estimated tokens
+    Test output: parser_test failed at line 42. Expected token IDENT, received token NUMBER. Stack trace saved to build log.
+```
 
-No transcript handy? Clone and run the synthetic example, no install needed:
+That last block is the point. The profiler names the segment,
+the turn it first appeared in, and what the repeats cost in
+estimated tokens. You decide whether it mattered.
 
-    git clone https://github.com/chinnac52/Rebill-Graph.git
-    cd Rebill-Graph
-    PYTHONPATH=src python3 -m rebillgraph profile examples/synthetic-transcript.jsonl
+Ready to profile your own transcript? Install from GitHub, the
+only distribution channel. There is no PyPI package, by design:
 
-You should see category totals, repeated segments with rebilled estimated tokens, compaction markers and evidence based recommendations. Example output is below. Timed results are in [BENCHMARKS.md](https://github.com/chinnac52/Rebill-Graph/blob/main/BENCHMARKS.md). Start with the [FAQ](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/faq.md), [comparison](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/comparison.md) and [token accounting](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/token-accounting.md) pages for limits.
+```bash
+python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git"
+rebill profile path/to/your-transcript.jsonl
+rebill doctor path/to/your-transcript.jsonl
+```
+
+Doctor checks how much you should trust the profile before you
+act on it. Profiling several sessions together is covered in the
+quickstart below. Full install options, including pipx and pinning
+the alpha tag, are in the install section below.
 
 ## Who it is for
 
@@ -38,10 +69,6 @@ You should see category totals, repeated segments with rebilled estimated tokens
 * You want a local CI budget check on a synthetic or consented transcript fixture.
 
 Not for you if you want a hosted dashboard, exact provider billing, or automatic prompt rewriting. RebillGraph shows evidence. You decide the change, then compare before and after.
-
-## Feedback wanted
-
-This alpha needs real world transcript shapes, not real transcripts. If a format breaks or a category misleads, open an issue with a minimal synthetic sample: [github.com/chinnac52/Rebill-Graph/issues](https://github.com/chinnac52/Rebill-Graph/issues). Never post real transcripts, secrets or private code. A star helps other developers find the project, and honest issue reports help more.
 
 ## Why RebillGraph
 
@@ -54,36 +81,42 @@ Coding agents resend system instructions, repository rules, file content, test l
 * Under clear scenario assumptions, what could tool output digesting or prefix caching change?
 * If you supply your own dated price, what is the estimated cost of total and rebilled tokens?
 
-Core is free forever. No account. No network calls. No telemetry. No prompt upload. See the [honest comparison](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/comparison.md) for where usage dashboards, live monitors and archives are stronger.
+No account. No network calls. No telemetry. No prompt upload. See the [honest comparison](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/comparison.md) for where usage dashboards, live monitors and archives are stronger.
 
-## Coding agent context profiler features
+## Feedback wanted
 
-* Generic JSONL, Claude Code style nested message blocks, Codex style response items, Cursor style bubbles, OpenAI messages array JSON, Anthropic messages array JSON and a limited plain text fallback.
-* Tool result blocks, function call output, token count usage records and nested content blocks.
-* Streaming duplicate and cumulative chunk deduplication by stream or message identifier.
-* Exact repeated segment detection with normalised SHA 256 segment hashes.
-* Near duplicate grouping with transparent token set Jaccard threshold, default 0.85.
-* Category totals, compaction markers, reported usage totals and redacted previews.
-* Human report, JSON report, text flame tree and accessible standalone HTML export with no scripts or external assets.
-* SARIF and GitHub Actions annotation output for budget checks. The composite action also writes the aggregate Markdown budget summary to the job summary by default, with no pull request comment and no extra permission. Set the step-summary input to false to disable it.
-* Counterfactual estimates for tool output digesting and prefix caching, labelled as estimates.
-* Optional user supplied pricing. Price, currency, source and date are required. No hardcoded provider pricing.
-* Compaction reread signal for segments repeated after compaction.
-* CI budget check with clear pass or fail exit code.
-* Redact command for common secret patterns and email addresses before sharing text.
-* Compare command for two transcripts with delta total, rebilled, category and compaction evidence.
-* Multi session mode: profile two or more transcript files as sessions, with per session breakdown, combined totals and exact segments repeated across sessions. Combined rebilled tokens split into within session repeats plus first occurrence in later sessions, so nothing is double counted. Human, JSON and shareable Markdown output, no transcript archive created.
-* Evidence based recommendations: every action cites its triggering metric, threshold and caution.
-* Token estimate confidence level with reasons, plus optional user supplied token counts kept separate.
-* Harness recommendation packs for Claude Code, Codex, Cursor and generic use, each item tied to a metric, threshold, caution and verify step.
-* Compare verdict: improved, worse, mixed or inconclusive, with reasons. Task quality stays judged by the user.
-* Local suppression config by segment hash only, so intentional repetition can be acknowledged. Raw text is rejected.
-* Reported billing buckets for uncached input, cache read, cache write, total input, output and reasoning tokens, with provider semantics stated and missing buckets shown as null.
-* Attribution analysis: file, skill and MCP overhead signals, duplicate instruction detection, repository context, provider cache counters and compaction efficiency. Heuristic evidence to inspect, never automatic proof of waste.
-* Adapter SDK for validated custom adapters, plus safe opt-in transcript discovery that lists metadata only inside a directory you name.
-* Doctor diagnostic for usage coverage, cache counters, estimate confidence, redaction and schema validity before acting on a profile.
-* Versioned JSON schemas for profile, compare, doctor and multi session output, plus pre-commit and composite GitHub Action integration definitions.
-* Optional user supplied local tokenizer command, explicit only, no shell, timeout enforced, count kept separate.
+This alpha needs real world transcript shapes, not real transcripts. If a format breaks or a category misleads, open an issue with a minimal synthetic sample: [github.com/chinnac52/Rebill-Graph/issues](https://github.com/chinnac52/Rebill-Graph/issues). Never post real transcripts, secrets or private code. Honest issue reports help most. If the tool helped you see your own sessions more clearly, a star helps other developers find it.
+
+## What it does
+
+* Profiles generic JSONL plus Claude Code, Codex and Cursor style
+  transcripts, with OpenAI and Anthropic messages array JSON and a
+  limited plain text fallback.
+* Finds exact repeated segments by hash and near duplicate groups
+  by a transparent similarity threshold you can inspect.
+* Splits estimated tokens by category: system prefix, user,
+  assistant, tool output and compaction, with compaction markers
+  and reread signals.
+* Keeps estimates and reported usage in separate buckets, with
+  billing buckets for cache read and cache write where reported,
+  and a confidence level with reasons.
+* Compares two transcripts with a verdict of improved, worse,
+  mixed or inconclusive, so one change at a time can be checked.
+* Profiles two or more sessions together, with a per session
+  breakdown, combined totals and exact segments repeated across
+  sessions, split so nothing is double counted. Human, JSON and
+  shareable Markdown output, and no transcript archive is created.
+* Runs a CI budget check with SARIF and GitHub Actions annotation
+  output, plus a pre-commit hook and composite action.
+* Exports human, JSON, Markdown, flame tree and accessible local
+  HTML reports with no scripts or external assets.
+* Stays local: redacted previews, a redact command, hashed only
+  suppression config, and a doctor diagnostic before you act.
+
+Full feature detail, method and limits: [documentation index](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/README.md),
+[comparison](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/comparison.md),
+[token accounting](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/token-accounting.md),
+[benchmarks](https://github.com/chinnac52/Rebill-Graph/blob/main/BENCHMARKS.md).
 
 ## How it works
 
@@ -111,88 +144,89 @@ Method details are in [docs/method.md](https://github.com/chinnac52/Rebill-Graph
 
 Install from GitHub, the only distribution channel:
 
-    python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git"
+```bash
+python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git"
+```
 
 That provides both `rebill` and `rebillgraph` commands. Prefer an isolated tool install with pipx:
 
-    pipx install "git+https://github.com/chinnac52/Rebill-Graph.git"
+```bash
+pipx install "git+https://github.com/chinnac52/Rebill-Graph.git"
+```
 
 Pin the alpha tag for reproducibility:
 
-    python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git@v0.9.0-alpha"
+```bash
+python3 -m pip install "git+https://github.com/chinnac52/Rebill-Graph.git@v0.9.0-alpha"
+```
 
 Or install from a local checkout:
 
-    git clone https://github.com/chinnac52/Rebill-Graph.git
-    cd Rebill-Graph
-    python3 -m pip install .
+```bash
+git clone https://github.com/chinnac52/Rebill-Graph.git
+cd Rebill-Graph
+python3 -m pip install .
+```
 
 Without installing:
 
-    PYTHONPATH=src python3 -m rebillgraph help
+```bash
+PYTHONPATH=src python3 -m rebillgraph help
+```
 
 There is no PyPI package, by design. If `pip install rebillgraph` ever resolves, it is not this project. Upgrade by rerunning the GitHub install command. Uninstall with `python3 -m pip uninstall rebillgraph` or `pipx uninstall rebillgraph`.
 
 ## Quickstart
 
-    rebill profile examples/synthetic-transcript.jsonl
-    rebill profile examples/synthetic-transcript.jsonl json
-    rebill profile examples/synthetic-transcript.jsonl flame
-    rebill profile examples/synthetic-transcript.jsonl markdown
-    rebill export examples/synthetic-transcript.jsonl report.html
-    rebill profile examples/cursor-style.json
-    rebill profile examples/openai-messages.json
-    rebill profile examples/anthropic-messages.json
-    rebill profile examples/plain-text-log.txt
-    rebill profile examples/synthetic-transcript.jsonl json examples/price-config.example.json
-    rebill check examples/synthetic-transcript.jsonl max-rebilled-share=0.30
-    rebill check examples/synthetic-transcript.jsonl max-rebilled-share=0.30 format=sarif
-    rebill check examples/synthetic-transcript.jsonl max-rebilled-share=0.30 format=annotations
-    rebill compare examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl
-    rebill compare examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl json
-    rebill sessions examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl
-    rebill sessions examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl format=json
-    rebill sessions examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl format=markdown
-    rebill profile examples/synthetic-transcript.jsonl human tokens=300 token-source=synthetic-check
-    rebill profile examples/synthetic-transcript.jsonl human harness=claude-code
-    rebill profile examples/synthetic-transcript.jsonl human suppress=examples/suppression.example.json
-    rebill suppress-hash < segment.txt
-    rebill doctor examples/synthetic-transcript.jsonl
-    rebill doctor examples/synthetic-transcript.jsonl json
-    rebill schema profile
-    rebill schema compare
-    rebill schema doctor
-    rebill schema sessions
-    rebill discover examples
-    rebill profile examples/synthetic-transcript.jsonl human tokenizer-command="python3 examples/tokenizer_counter.py"
-    rebill redact notes.txt
-    rebill version
-    rebill help
+```bash
+rebill profile examples/synthetic-transcript.jsonl
+rebill doctor examples/synthetic-transcript.jsonl
+rebill compare examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl
+rebill sessions examples/synthetic-transcript.jsonl examples/synthetic-transcript-after.jsonl
+rebill check examples/synthetic-transcript.jsonl max-rebilled-share=0.30
+rebill export examples/synthetic-transcript.jsonl report.html
+rebill help
+```
 
-The price example uses zero as a safe placeholder. Replace price, currency, source and date with your own verified values before using cost output.
+Every other command is in the table below. The price example uses
+zero as a safe placeholder. Replace price, currency, source and
+date with your own verified values before using cost output.
 
 ## Example output
 
-Actual run on 25 Dec 2026 against the synthetic example:
+Excerpt of an actual run on 30 Dec 2026 against the synthetic
+example. Lines are shown exactly as printed, with some lines
+omitted for length:
 
-    RebillGraph alpha profile: synthetic-transcript.jsonl
-    Turns: 10  Skipped lines: 0  Unique segments: 8
-    Total estimated tokens: 254
-    Reported usage from transcript (1 turns): input_tokens=1200, output_tokens=80, total_tokens=1280
+```text
+RebillGraph alpha profile: synthetic-transcript.jsonl
+Turns: 10  Skipped lines: 0  Unique segments: 8
+Total estimated tokens: 254 (estimate: ceil(chars / 4) per segment, unless reported usage is present below)
+Reported usage from transcript (1 turns): input_tokens=1200, output_tokens=80, total_tokens=1280
 
-    By category:
-      system_prefix: 2 segments, 68 estimated tokens, 26.8% of estimated total
-      user: 2 segments, 41 estimated tokens, 16.1% of estimated total
-      assistant: 2 segments, 43 estimated tokens, 16.9% of estimated total
-      tool_output: 3 segments, 78 estimated tokens, 30.7% of estimated total
-      compaction: 1 segments, 24 estimated tokens, 9.4% of estimated total
-    Compaction markers at turns: 7
+By category:
+  system_prefix: 2 segments, 68 estimated tokens, 26.8% of estimated total
+  user: 2 segments, 41 estimated tokens, 16.1% of estimated total
+  assistant: 2 segments, 43 estimated tokens, 16.9% of estimated total
+  tool_output: 3 segments, 78 estimated tokens, 30.7% of estimated total
+  compaction: 1 segments, 24 estimated tokens, 9.4% of estimated total
+Compaction markers at turns: 7
 
-    Rebilled repeated context: 2 repeated segments, 64 estimated tokens, 25.2% of estimated total
+Rebilled repeated context: 2 repeated segments, 64 estimated tokens, 25.2% of estimated total
+Top repeated segments:
+  [adf3da4a89caa638] system_prefix, 2 occurrences, first turn 1, 34 rebilled estimated tokens
+    You are a coding agent. Follow the repository instructions, run tests before claiming success, and keep changes small and reviewable.
+  [0a9acc5b2a0af812] tool_output, 2 occurrences, first turn 3, 30 rebilled estimated tokens
+    Test output: parser_test failed at line 42. Expected token IDENT, received token NUMBER. Stack trace saved to build log.
 
-    Counterfactual estimate, not a savings guarantee:
-      Tool output digest keeping 20% of repeated tool tokens could avoid about 24 estimated tokens
-      Prefix caching at 90% discount could discount about 31 repeated prefix estimated tokens
+Counterfactual estimate, not a savings guarantee:
+  Tool output digest keeping 20% of repeated tool tokens could avoid about 24 estimated tokens
+  Prefix caching at 90% discount could discount about 31 repeated prefix estimated tokens
+
+Recommendations, evidence based:
+  [high] Digest repeated tool output: Keep a short digest of repeated logs and test output in context, and fetch full output only when needed. Compare before and after with rebill compare.
+    Evidence: tool_output_rebilled_share=0.1181, threshold 0.05. Caution: Scenario arithmetic only. Keep error lines and identifiers needed for the task.
+```
 
 ## Commands
 
@@ -259,6 +293,18 @@ Transcripts can contain private code, secrets and personal data. RebillGraph rea
 * Repeated context is not automatically waste. Safety instructions and system prefixes may repeat by design.
 * Counterfactuals are scenario arithmetic, not controlled experiment results.
 * GitHub only distribution, no PyPI package.
+
+## Try it, then tell me where it breaks
+
+Run the synthetic example above. It takes under a minute and
+uploads nothing. If your transcript shape parses badly or a
+category misleads, open an issue with a minimal synthetic sample.
+Never post a real transcript, secrets or private code.
+
+Small tested synthetic fixture contributions are welcome, see
+[CONTRIBUTING.md](https://github.com/chinnac52/Rebill-Graph/blob/main/CONTRIBUTING.md).
+If RebillGraph helped you see your sessions more clearly,
+starring the repo helps other developers find it.
 
 ## Roadmap
 
