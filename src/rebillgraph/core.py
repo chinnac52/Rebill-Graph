@@ -126,6 +126,25 @@ def estimate_tokens(chars):
     return int(math.ceil(chars / 4.0))
 
 
+def _tool_call_turn(name):
+    """Synthetic turn for a structured tool call, name only.
+
+    Arguments are deliberately not profiled: they can carry commands,
+    file contents and secrets, and their shapes vary by harness. That
+    makes the label unfit as repeat evidence, because twenty calls to
+    the same tool with different arguments would otherwise hash as
+    twenty copies of one segment and inflate rebilled tokens,
+    attribution and cross session repeats. The turn is tagged so the
+    profiler can count it in totals and report it as an aggregate,
+    while keeping it out of the segment index. Genuine transcript
+    text that happens to read "Tool call: X" carries no tag and is
+    profiled like any other text.
+    """
+    tool_name = _safe_display(str(name or "unknown")).strip()[:120] or "unknown"
+    return {"role": "assistant", "text": "Tool call: " + tool_name,
+            "tool_call_label": True, "tool_name": tool_name}
+
+
 def _blocks_to_turns(blocks, fallback_role):
     turns=[]
     for block in blocks:
@@ -138,7 +157,7 @@ def _blocks_to_turns(blocks, fallback_role):
             elif kind in ("text","input_text","output_text"):
                 turns.append({"role":fallback_role,"text":str(block.get("text",""))})
             elif kind=="tool_use":
-                turns.append({"role":"assistant","text":"Tool call: "+str(block.get("name","unknown"))})
+                turns.append(_tool_call_turn(block.get("name")))
             elif isinstance(block.get("text"),str):
                 turns.append({"role":fallback_role,"text":block["text"]})
     return [t for t in turns if t["text"].strip()]
@@ -184,7 +203,9 @@ def normalize_record(record):
         if text.strip(): turns.append({"role":str(record.get("role","assistant")).lower(),"text":text})
         for call in record["tool_calls"]:
             fn=call.get("function",{}) if isinstance(call,dict) else {}
-            turns.append({"role":"assistant","text":"Tool call: "+str(fn.get("name",call.get("name","unknown")) if isinstance(call,dict) else "unknown")})
+            if not isinstance(fn,dict): fn={}
+            turns.append(_tool_call_turn(
+                fn.get("name", call.get("name")) if isinstance(call, dict) else None))
         return turns
     payload=record.get("payload") if isinstance(record.get("payload"),dict) else None
     if payload is not None:
@@ -197,7 +218,7 @@ def normalize_record(record):
         if kind in ("function_call_output","tool_result","custom_tool_call_output"):
             return [{"role":"tool","text":_content_to_text(payload.get("output",payload.get("content","")))}]
         if kind=="function_call":
-            return [{"role":"assistant","text":"Tool call: "+str(payload.get("name","unknown"))}]
+            return [_tool_call_turn(payload.get("name"))]
         if kind=="token_count":
             info=payload.get("info",{}) if isinstance(payload.get("info"),dict) else {}
             usage=info.get("last_token_usage") or info.get("total_token_usage") or {}
@@ -1279,6 +1300,8 @@ def profile_transcript(path,options=None):
     category_segments = {name: 0 for name in CATEGORIES}
     category_tokens = {name: 0 for name in CATEGORIES}
     segments = {}
+    tool_label_calls = Counter()
+    tool_label_tokens = Counter()
     compaction_turns = []
     reported = Counter()
     reported_turns = 0
@@ -1333,6 +1356,7 @@ def profile_transcript(path,options=None):
              turns += 1
              role = normalized.get("role","other")
              text = normalized.get("text","")
+             is_tool_label = bool(normalized.get("tool_call_label")) and bool(text.strip())
              if stream_key and text:
                 previous=stream_previous.get(stream_key,"")
                 if text==previous:
@@ -1340,6 +1364,15 @@ def profile_transcript(path,options=None):
                 elif previous and text.startswith(previous):
                     deduped_chunks += 1; text=text[len(previous):].strip()
                 if normalized.get("text"): stream_previous[stream_key]=normalized["text"]
+             if text != normalized.get("text",""):
+                # Streaming dedupe rewrote the turn, so what remains is
+                # not the synthetic label any more.
+                is_tool_label = False
+             tool_label_name = None
+             if is_tool_label:
+                tool_label_name = redact_text(
+                    str(normalized.get("tool_name") or "unknown"))[:120] or "unknown"
+                tool_label_calls[tool_label_name] += 1
              category = _category(role, text, record)
              if category == "compaction":
                 compaction_turns.append(turns)
@@ -1384,6 +1417,15 @@ def profile_transcript(path,options=None):
                 category_chars[category] += chars
                 category_segments[category] += 1
                 category_tokens[category] += tokens
+                if is_tool_label:
+                    # Counted above in turn, category and total tokens,
+                    # but kept out of the segment index. Everything
+                    # downstream of the index (exact repeats, near
+                    # duplicates, compaction reread, attribution and
+                    # the multi session cross repeat index) therefore
+                    # never sees a name only label as repeat evidence.
+                    tool_label_tokens[tool_label_name] += tokens
+                    continue
                 normalized_segment = _normalize_segment(segment)
                 digest = _hash_normalized(normalized_segment)
                 entry = segments.get(digest)
@@ -1531,6 +1573,20 @@ def profile_transcript(path,options=None):
           "reported_usage_cost_status":reported_status,
           "label":"user supplied prices applied separately to estimated tokens and reported billing buckets. Estimated cost is not a bill."})
     skipped_lines = skipped_counter[0]
+    tool_call_labels = {
+        "calls": sum(tool_label_calls.values()),
+        "distinct_tools": len(tool_label_calls),
+        "estimated_tokens": sum(tool_label_tokens.values()),
+        "top_tools": [
+            {"name": name, "calls": calls,
+             "estimated_tokens": tool_label_tokens[name]}
+            for name, calls in sorted(
+                tool_label_calls.items(),
+                key=lambda item: (-item[1], -tool_label_tokens[item[0]], item[0]),
+            )[:10]
+        ],
+        "label": "synthetic tool call name labels from structured tool calls, arguments not profiled. Counted in turns, categories and total estimated tokens, excluded from exact and near duplicate repeats, compaction reread and attribution, because a repeated tool name alone does not prove a repeated call.",
+    }
     report = {
         "tool": "RebillGraph",
         "version": "0.9.0",
@@ -1548,6 +1604,7 @@ def profile_transcript(path,options=None):
         "reported_usage_turns": reported_turns,
         "billing": billing,
         "categories": categories,
+        "tool_call_labels": tool_call_labels,
         "compaction_turns": compaction_turns,
         "rebilled": {
             "repeated_segments": len(repeated),
@@ -1580,6 +1637,7 @@ def profile_transcript(path,options=None):
             "Reported billing buckets depend on provider usage semantics. Null means not reported, and a single input price cannot price cache read, cache write and output tiers.",
             "A user supplied tokenizer command runs locally only when explicitly requested and is outside RebillGraph control. Only run commands you trust with the transcript.",
             "Suppression is user acknowledgement by segment hash. It changes rebilled totals, not total tokens, and can hide real waste if misused.",
+            "Structured tool calls are profiled as name only labels without arguments. Labels count toward totals but never toward repeated segment evidence, so genuinely identical calls are not flagged as repeats either.",
         ],
     }
     suppressed_rec_ids = set(suppression["suppressed_recommendations"])
@@ -1763,6 +1821,17 @@ def render_human(report):
             lines.append("    " + item["preview"].replace("\n", " "))
     if report.get("deduped_stream_chunks"):
         lines.append("Deduped streaming chunks: %d" % report["deduped_stream_chunks"])
+    tool_labels = report.get("tool_call_labels") or {}
+    if tool_labels.get("calls"):
+        top_tools = ", ".join(
+            "%s x%d" % (_safe_display(item["name"]), item["calls"])
+            for item in tool_labels.get("top_tools", [])[:5])
+        lines.append(
+            "Tool call labels: %d calls to %d tools (%s), %d estimated tokens "
+            "counted in totals, excluded from repeated segment evidence "
+            "because arguments are not profiled" % (
+                tool_labels["calls"], tool_labels.get("distinct_tools", 0),
+                top_tools, tool_labels.get("estimated_tokens", 0)))
     near=report.get("near_duplicates",{})
     if near.get("groups"):
         lines.append("")
@@ -1880,6 +1949,8 @@ def render_markdown(report):
             rebilled["rebilled_estimated_tokens"],
             rebilled["share_of_estimated_tokens"] * 100),
         "| Repeated segments | %d |" % rebilled["repeated_segments"],
+        "| Tool call labels excluded from repeat evidence | %d calls |" % (
+            (report.get("tool_call_labels") or {}).get("calls", 0)),
         "| Compaction markers | %d |" % len(report["compaction_turns"]),
         "",
         "### By category",

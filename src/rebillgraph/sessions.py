@@ -168,6 +168,7 @@ def _session_summary(position, report):
         "total_estimated_tokens": report["total_estimated_tokens"],
         "share_of_combined_estimated_tokens": 0,
         "categories": report["categories"],
+        "tool_call_labels": report["tool_call_labels"],
         "rebilled": {
             "repeated_segments": report["rebilled"]["repeated_segments"],
             "rebilled_estimated_tokens": report["rebilled"]["rebilled_estimated_tokens"],
@@ -314,6 +315,12 @@ def _totals(summaries, segment_sessions, category_totals, total_tokens,
         "total_chars": sum(item["total_chars"] for item in summaries),
         "total_estimated_tokens": total_tokens,
         "categories": category_totals,
+        "tool_call_labels": {
+            "calls": sum(item["tool_call_labels"]["calls"] for item in summaries),
+            "estimated_tokens": sum(
+                item["tool_call_labels"]["estimated_tokens"] for item in summaries),
+            "label": "synthetic tool call name labels summed across sessions, arguments not profiled. Counted in totals, excluded from within session and cross session repeated segment evidence, because a repeated tool name alone does not prove a repeated call.",
+        },
         "compaction_markers": sum(item["compaction_markers"] for item in summaries),
         "reported_usage": dict(reported_usage),
         "reported_usage_turns": sum(item["reported_usage_turns"] for item in summaries),
@@ -386,6 +393,7 @@ def profile_sessions(paths, options=None):
             "Unique segment hashes from every named session are held in memory for one run, so very large session sets need memory in line with their unique segment count.",
             "Pricing, user supplied token counts and a tokenizer command describe one transcript and are not applied across sessions yet.",
             "Suppression is user acknowledgement by segment hash. It changes rebilled totals, not total tokens, and can hide real waste if misused.",
+            "Structured tool calls are profiled as name only labels without arguments. Labels count toward category and total tokens but never toward within session or cross session repeats, so a tool used in every session is not by itself cross session repeat evidence.",
         ],
     }
 
@@ -409,6 +417,13 @@ def render_sessions_human(report):
             totals["cross_session_first_occurrence_estimated_tokens"],
             cross["repeated_segments"]),
     ]
+    tool_labels = totals.get("tool_call_labels") or {}
+    if tool_labels.get("calls"):
+        lines.append(
+            "Tool call labels: %d calls, %d estimated tokens counted in "
+            "totals, excluded from repeated segment evidence because "
+            "arguments are not profiled" % (
+                tool_labels["calls"], tool_labels.get("estimated_tokens", 0)))
     if totals["reported_usage"]:
         usage_text = ", ".join("%s=%d" % (key, value)
                                 for key, value in sorted(totals["reported_usage"].items()))
@@ -492,6 +507,8 @@ def render_sessions_markdown(report):
         "| First occurrence in later sessions | %d estimated tokens |"
         % totals["cross_session_first_occurrence_estimated_tokens"],
         "| Segments repeated across sessions | %d |" % cross["repeated_segments"],
+        "| Tool call labels excluded from repeat evidence | %d calls |" % (
+            (totals.get("tool_call_labels") or {}).get("calls", 0)),
         "| Compaction markers | %d |" % totals["compaction_markers"],
         "",
         "### By session",
