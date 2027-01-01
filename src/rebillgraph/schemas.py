@@ -206,6 +206,25 @@ PROFILE_SCHEMA = {
             "currency": _STRING,
             "source": _STRING,
             "date": _STRING,
+            "origin": {"enum": ["user_config", "pricing_pack",
+                                 "pricing_pack_with_override"]},
+            "pack_name": {"anyOf": [_STRING, {"type": "null"}]},
+            "model": {"anyOf": [_STRING, {"type": "null"}]},
+            "as_of": _STRING,
+            "age_days": {"anyOf": [_NONNEG_INT, {"type": "null"}]},
+            "stale": {"type": "boolean"},
+            "stale_after_days": _NONNEG_INT,
+            "warnings": _arr(_STRING),
+            "overridden_fields": _arr(_STRING),
+            "rate_provenance": {
+                "type": "object",
+                "additionalProperties": _obj({
+                    "source": _STRING,
+                    "date": _STRING,
+                    "origin": {"enum": ["user_config", "pricing_pack",
+                                         "price_override"]},
+                }),
+            },
             "estimated_total_cost": {"type": "number", "minimum": 0},
             "estimated_rebilled_cost": {"type": "number", "minimum": 0},
             "reported_usage_cost_breakdown": {"anyOf": [{"type": "null"}, {
@@ -216,6 +235,9 @@ PROFILE_SCHEMA = {
             "reported_usage_cost_status": _STRING,
             "label": _STRING,
         }, required=["price_per_million_tokens", "currency", "source", "date",
+                     "origin", "pack_name", "model", "as_of", "age_days",
+                     "stale", "stale_after_days", "warnings",
+                     "overridden_fields", "rate_provenance",
                      "estimated_total_cost", "estimated_rebilled_cost",
                      "reported_usage_cost_breakdown", "reported_usage_total_cost",
                      "reported_usage_cost_status", "label"])]},
@@ -481,8 +503,36 @@ SESSIONS_SCHEMA = {
     }),
 }
 
+PRICING_PACK_SCHEMA = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/pricing-pack-0.9.schema.json",
+    "title": "RebillGraph dated pricing pack 0.9",
+    "description": "A user supplied dated pricing pack. Every rate carries its own source and date. Rates are dated records, never fetched live, and a stale rate is not a current price.",
+    **_obj({
+        "name": {"type": "string", "minLength": 1},
+        "schema_version": {"const": 1},
+        "description": _STRING,
+        "rates": _arr(_obj({
+            "model": {"type": "string", "minLength": 1},
+            "price_per_million_tokens": {"type": "number", "minimum": 0},
+            "cache_read_price_per_million_tokens": {
+                "type": "number", "minimum": 0},
+            "cache_write_price_per_million_tokens": {
+                "type": "number", "minimum": 0},
+            "output_price_per_million_tokens": {
+                "type": "number", "minimum": 0},
+            "currency": {"type": "string", "minLength": 1},
+            "source": {"type": "string", "minLength": 1},
+            "date": {"type": "string",
+                     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+        }, required=["model", "price_per_million_tokens", "currency",
+                     "source", "date"]), min_items=1),
+    }, required=["name", "schema_version", "rates"]),
+}
+
 SCHEMAS = {"profile": PROFILE_SCHEMA, "compare": COMPARE_SCHEMA,
-           "doctor": DOCTOR_SCHEMA, "sessions": SESSIONS_SCHEMA}
+           "doctor": DOCTOR_SCHEMA, "sessions": SESSIONS_SCHEMA,
+           "pricing-pack": PRICING_PACK_SCHEMA}
 
 
 def get_schema(name):

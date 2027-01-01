@@ -18,6 +18,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from .analysis import build_analysis
+from .pricing import (DEFAULT_STALE_AFTER_DAYS, resolve_pricing,
+                      validate_price_config)
 
 CATEGORIES = ("system_prefix", "user", "assistant", "tool_output", "compaction", "other")
 
@@ -763,34 +765,6 @@ def near_duplicate_groups(segments, threshold=0.85, limit=10):
     return sorted(out, key=lambda x: x["estimated_extra_tokens"], reverse=True)[:limit]
 
 
-def _valid_price(value, key):
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(key + " must be a number")
-    price = float(value)
-    if not math.isfinite(price) or price < 0:
-        raise ValueError(key + " must be finite and not negative")
-    return price
-
-
-def validate_price_config(config):
-    if not isinstance(config,dict): raise ValueError("price config must be a JSON object")
-    for key in ("price_per_million_tokens","currency","source","date"):
-        if key not in config or config[key] in ("",None):
-            raise ValueError("price config requires "+key)
-    for key in ("currency","source","date"):
-        if not isinstance(config[key], str) or not config[key].strip():
-            raise ValueError("price config " + key + " must be a non empty string")
-    out={"price_per_million_tokens":_valid_price(config["price_per_million_tokens"],
-                                                 "price_per_million_tokens"),
-         "currency":config["currency"].strip(),
-         "source":config["source"].strip(),"date":config["date"].strip()}
-    for key in ("cache_read_price_per_million_tokens",
-                "cache_write_price_per_million_tokens",
-                "output_price_per_million_tokens"):
-        if config.get(key) is not None:
-            out[key]=_valid_price(config[key], key)
-    return out
-
 def load_input(path):
     """Load JSONL, a messages array JSON document, or plain text fallback.
 
@@ -1294,8 +1268,43 @@ def render_compare_human(comparison):
     return "\n".join(lines) + "\n"
 
 
+def _pricing_label(price_config):
+    origin = price_config.get("origin")
+    if origin == "pricing_pack":
+        head = ("dated pricing pack rates for model %s from pack %s, "
+                "recorded %s, applied separately to estimated tokens "
+                "and reported billing buckets. Pack rates are dated "
+                "records supplied by the user, not a live price check."
+                % (price_config.get("model"),
+                   price_config.get("pack_name"),
+                   price_config.get("date")))
+    elif origin == "pricing_pack_with_override":
+        head = ("dated pricing pack rates for model %s from pack %s "
+                "with user override of %s, applied separately to "
+                "estimated tokens and reported billing buckets. Each "
+                "rate keeps its own source and date in rate_provenance. "
+                "Pack rates are dated records supplied by the user, "
+                "not a live price check."
+                % (price_config.get("model"),
+                   price_config.get("pack_name"),
+                   ", ".join(price_config.get("overridden_fields", []))))
+    else:
+        head = ("user supplied prices applied separately to estimated "
+                "tokens and reported billing buckets.")
+    return (head + " Estimated cost is not a bill, and estimated "
+            "rebilled cost is not a savings claim: repeated context "
+            "may be intentional.")
+
+
 def profile_transcript(path,options=None):
-    """Profile a JSONL transcript file and return a JSON ready dict."""
+    """Profile a transcript file and return a JSON ready dict.
+
+    Pricing options: price_config for one user supplied price config,
+    or pricing_pack with optional pricing_model and price_override
+    for a dated pricing pack. pricing_as_of sets the date staleness
+    is checked against, today by default, and
+    pricing_stale_after_days sets the stale threshold, 90 by default.
+    """
     file_path = _validated_regular_file(path)
     options=options or {}
     def ratio_option(name, default, allow_zero):
@@ -1314,7 +1323,14 @@ def profile_transcript(path,options=None):
     near_limit = options.get("near_limit", 10)
     if isinstance(near_limit, bool) or not isinstance(near_limit, int) or near_limit < 0:
         raise ValueError("near_limit must be a non negative whole number")
-    price_config=validate_price_config(options["price_config"]) if options.get("price_config") else None
+    price_config=resolve_pricing(
+        price_config=options.get("price_config"),
+        pricing_pack=options.get("pricing_pack"),
+        pricing_model=options.get("pricing_model"),
+        price_override=options.get("price_override"),
+        as_of=options.get("pricing_as_of"),
+        stale_after_days=options.get(
+            "pricing_stale_after_days", DEFAULT_STALE_AFTER_DAYS))
     deduped_chunks=0
     stream_previous={}
     turns = 0
@@ -1594,7 +1610,7 @@ def profile_transcript(path,options=None):
           "reported_usage_cost_breakdown":reported_breakdown,
           "reported_usage_total_cost":reported_total,
           "reported_usage_cost_status":reported_status,
-          "label":"user supplied prices applied separately to estimated tokens and reported billing buckets. Estimated cost is not a bill."})
+          "label":_pricing_label(price_config)})
     skipped_lines = skipped_counter[0]
     tool_call_labels = {
         "calls": sum(tool_label_calls.values()),
@@ -1658,6 +1674,7 @@ def profile_transcript(path,options=None):
             "Estimate confidence is a heuristic about text shape, not measured tokenizer accuracy.",
             "Recommendations cite triggering metrics and scenario arithmetic. They are not savings guarantees.",
             "Reported billing buckets depend on provider usage semantics. Null means not reported, and a single input price cannot price cache read, cache write and output tiers.",
+            "Pricing comes only from a user supplied price config or a dated pricing pack the user names. Pack rates are dated records with a source per rate, never fetched live, and a stale rate carries a warning instead of being presented as a current price.",
             "A user supplied tokenizer command runs locally only when explicitly requested and is outside RebillGraph control. Only run commands you trust with the transcript.",
             "Suppression is user acknowledgement by segment hash. It changes rebilled totals, not total tokens, and can hide real waste if misused.",
             "Structured tool calls are profiled as name only labels without arguments. Labels count toward totals but never toward repeated segment evidence, so genuinely identical calls are not flagged as repeats either.",
@@ -1873,10 +1890,26 @@ def render_human(report):
         lines.append("  Prefix caching at %.0f%% discount could discount about %d repeated prefix estimated tokens" % (cf["prefix_cache_discount"]*100,cf["prefix_cache_estimated_tokens_discounted"]))
     if report.get("pricing"):
         pr=report["pricing"]
-        lines.append("User supplied pricing: %s per million tokens, %s, source %s, date %s" % (pr["price_per_million_tokens"],pr["currency"],pr["source"],pr["date"]))
-        lines.append("Estimated total cost %.6f %s, estimated rebilled cost %.6f %s" % (pr["estimated_total_cost"],pr["currency"],pr["estimated_rebilled_cost"],pr["currency"]))
+        def safe(value):
+            return _safe_display(value or "").replace("\n", " ").replace("\r", " ")
+        if pr.get("origin") in ("pricing_pack",
+                                "pricing_pack_with_override"):
+            lines.append("Dated pricing pack: %s, model %s, %s per million tokens, %s, source %s, date %s, checked as of %s" % (
+                safe(pr.get("pack_name")),
+                safe(pr.get("model")),
+                pr["price_per_million_tokens"], pr["currency"],
+                safe(pr["source"]), pr["date"],
+                pr.get("as_of")))
+            if pr.get("overridden_fields"):
+                lines.append("Price override applied to: %s. Rates not overridden keep pack source and date." % (
+                    ", ".join(pr["overridden_fields"])))
+        else:
+            lines.append("User supplied pricing: %s per million tokens, %s, source %s, date %s" % (pr["price_per_million_tokens"],pr["currency"],safe(pr["source"]),pr["date"]))
+        for warning in pr.get("warnings", []):
+            lines.append("Pricing warning: " + safe(warning))
+        lines.append("Estimated total cost %.6f %s, estimated rebilled cost %.6f %s. Estimated cost is not a bill." % (pr["estimated_total_cost"],pr["currency"],pr["estimated_rebilled_cost"],pr["currency"]))
         if pr.get("reported_usage_total_cost") is not None:
-            lines.append("Reported usage cost %.6f %s from user supplied tier rates. Breakdown: %s" % (
+            lines.append("Reported usage cost %.6f %s from supplied tier rates. Breakdown: %s" % (
                 pr["reported_usage_total_cost"], pr["currency"], pr.get("reported_usage_cost_breakdown")))
         elif pr.get("reported_usage_cost_status"):
             lines.append("Reported usage cost status: " + pr["reported_usage_cost_status"])
@@ -2071,75 +2104,214 @@ def check_budget(report,max_rebilled_share=None,max_total_tokens=None):
 
 
 def render_html(report):
-    """Accessible standalone HTML report. Inline style only, no scripts."""
-    e=lambda v: html.escape(str(v),quote=True)
-    rows="".join(
-        "<tr><th scope=\"row\">%s</th><td>%d</td><td>%d</td><td>%.1f%%</td></tr>"%(
-            e(k),v["segments"],v["estimated_tokens"],v["share_of_estimated_tokens"]*100)
-        for k,v in report["categories"].items())
-    repeated="".join(
-        "<li><strong>%s</strong> in %s, %d occurrences, %d rebilled estimated tokens.<br><span>%s</span></li>"%(
-            e(x["hash"]),e(x["category"]),x["occurrences"],x["rebilled_estimated_tokens"],e(x["preview"]))
-        for x in report["rebilled"]["top_repeated"]) or "<li>No exact repeated segments found.</li>"
+    """Accessible standalone HTML report.
+
+    Inline style only, no scripts and no external assets, so the file
+    works offline and prints as a plain summary. Includes a contents
+    list, a scannable summary, share bars that repeat the table text
+    values, and a redaction checklist to work through before sharing.
+    """
+    e = lambda v: html.escape(str(v), quote=True)
+    num = lambda v: format(int(v), ",")
+
+    def category_row(name, values):
+        share = values["share_of_estimated_tokens"] * 100
+        width = max(0.0, min(100.0, share))
+        return (
+            '<tr><th scope="row">%s</th>'
+            '<td class="num">%s</td><td class="num">%s</td>'
+            '<td class="num">%.1f%%'
+            '<span class="bar" aria-hidden="true">'
+            '<span style="width:%.1f%%"></span></span></td></tr>'
+            % (e(name), num(values["segments"]),
+               num(values["estimated_tokens"]), share, width))
+
+    rows = "".join(category_row(k, v)
+                   for k, v in report["categories"].items())
+
+    def repeated_item(item):
+        preview = e(item["preview"])
+        quote = "<blockquote>%s</blockquote>" % preview if preview else ""
+        return (
+            "<li><p><code>%s</code> in %s, %s occurrences, "
+            "%s rebilled estimated tokens.</p>%s</li>"
+            % (e(item["hash"]), e(item["category"]),
+               num(item["occurrences"]),
+               num(item["rebilled_estimated_tokens"]), quote))
+
+    repeated = "".join(repeated_item(x)
+                       for x in report["rebilled"]["top_repeated"]) \
+        or "<li>No exact repeated segments found.</li>"
+
     def rec_items(items):
         return "".join(
-            "<li><strong>[%s] %s.</strong> %s<br>Evidence: %s = %s, threshold %s. "
-            "Estimated tokens addressable: %d.<br>Caution: %s<br>Verify: %s</li>" % (
-                e(r["priority"]), e(r["title"]), e(r["action"]),
-                e(r["evidence"]["metric"]), e(r["evidence"]["value"]),
-                e(r["evidence"]["threshold"]), r["estimated_tokens_addressable"],
-                e(r["caution"]), e(r.get("verify", "")))
+            "<li><p><strong>[%s] %s.</strong> %s</p>"
+            "<p>Evidence: %s = %s, threshold %s. "
+            "Estimated tokens addressable: %s.</p>"
+            "<p>Caution: %s</p><p>Verify: %s</p></li>"
+            % (e(r["priority"]), e(r["title"]), e(r["action"]),
+               e(r["evidence"]["metric"]), e(r["evidence"]["value"]),
+               e(r["evidence"]["threshold"]),
+               num(r["estimated_tokens_addressable"]),
+               e(r["caution"]), e(r.get("verify", "")))
             for r in items) or "<li>No recommendations.</li>"
+
     recommendations = rec_items(report.get("recommendations", []))
     pack = report.get("harness_pack") or {}
     pack_items = rec_items(pack.get("items", []))
     pack_name = e(pack.get("harness", "generic"))
-    limits="".join("<li>%s</li>"%e(x) for x in report["limitations"])
-    usage=", ".join("%s=%d"%(e(k),v) for k,v in sorted(report["reported_usage"].items())) or "none reported"
+    limits = "".join("<li>%s</li>" % e(x) for x in report["limitations"])
+    usage = ", ".join("%s=%s" % (e(k), num(v))
+                      for k, v in sorted(report["reported_usage"].items())) \
+        or "none reported"
+    rebilled = report["rebilled"]
+    metrics = "".join(
+        "<div><dt>%s</dt><dd>%s</dd></div>" % (label, value)
+        for label, value in (
+            ("Turns", num(report["turns"])),
+            ("Unique segments", num(report["unique_segments"])),
+            ("Total estimated tokens",
+             num(report["total_estimated_tokens"])),
+            ("Repeated segments", num(rebilled["repeated_segments"])),
+            ("Rebilled estimated tokens",
+             num(rebilled["rebilled_estimated_tokens"])),
+            ("Rebilled share of estimated total",
+             "%.1f%%" % (rebilled["share_of_estimated_tokens"] * 100)),
+        ))
+    checklist = "".join(
+        '<li><input type="checkbox" id="share%d"> '
+        '<label for="share%d">%s</label></li>' % (i, i, e(item))
+        for i, item in enumerate((
+            "The source name at the top does not reveal a private "
+            "project, client or person.",
+            "Every repeated segment preview is safe to share. "
+            "Redaction is pattern based and can miss secrets, names "
+            "and internal details.",
+            "The segment hashes, categories and counts do not reveal "
+            "session structure you need to keep private.",
+            "The reported usage figures are safe to share, and token "
+            "estimates are not presented as exact billing.",
+            "Everyone who receives this file may see the session "
+            "structure it describes.",
+        ), start=1))
+    version = e(report.get("version", ""))
+    generated = "Generated locally by RebillGraph"
+    if version:
+        generated += " " + version
+    generated += " (alpha). No network, no telemetry."
+    source = e(report["source"])
+    style = """
+body{font-family:system-ui,sans-serif;line-height:1.55;margin:0;color:#17202a;background:#fff}
+main{max-width:58rem;margin:auto;padding:1.5rem;overflow-wrap:anywhere}
+a{color:#0b4f9c}a:visited{color:#0b4f9c}
+a:focus-visible,input:focus-visible,.tablewrap:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.skip{position:absolute;left:-9999px}.skip:focus{position:static;outline:3px solid currentColor;outline-offset:2px}
+nav ul{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;list-style:none;padding:0}
+.card{border:1px solid #68707a;border-radius:.5rem;padding:1rem}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.75rem;margin:1rem 0}
+.metrics div{background:#f2f4f7;border-radius:.5rem;padding:.75rem}
+.metrics dt{color:#3f4a56;font-size:.9rem}
+.metrics dd{font-size:1.4rem;font-weight:700;margin:0;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #68707a;padding:.5rem;text-align:left;overflow-wrap:anywhere}
+thead th{background:#e8edf2}
+tbody tr:nth-child(even){background:#f7f9fb}
+caption{text-align:left;font-weight:700;padding:.5rem 0}
+td.num{font-variant-numeric:tabular-nums}
+.bar{display:block;height:.5rem;margin-top:.35rem;background:#e8edf2;border-radius:.25rem}
+.bar span{display:block;height:100%;background:#0b4f9c;border-radius:.25rem}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+blockquote{margin:.5rem 0 1rem;padding:.5rem .75rem;border-left:.25rem solid #68707a;background:#f7f9fb}
+.checklist{list-style:none;padding-left:0}
+.checklist li{margin:.6rem 0}
+.checklist input{width:1.1rem;height:1.1rem;vertical-align:-.2rem;margin-right:.5rem}
+footer{border-top:1px solid #68707a;margin-top:2rem;padding-top:.5rem;color:#3f4a56}
+@media (max-width:40rem){main{padding:1rem}th,td{padding:.4rem}.metrics{grid-template-columns:1fr 1fr}}
+@media (prefers-color-scheme:dark){
+body{color:#f2f4f7;background:#14181d}
+a,a:visited{color:#9ec5ff}
+.card,th,td{border-color:#9aa4b1}
+.metrics div{background:#1d232b}.metrics dt{color:#c3ccd6}
+thead th{background:#232b34}tbody tr:nth-child(even){background:#1a2027}
+.bar{background:#232b34}.bar span{background:#9ec5ff}
+blockquote{border-left-color:#9aa4b1;background:#1d232b}
+footer{border-top-color:#9aa4b1;color:#c3ccd6}}
+@media (forced-colors:active){
+.bar{border:1px solid CanvasText}.bar span{background:Highlight}
+.card,th,td,blockquote{border-color:CanvasText}}
+@media print{
+@page{margin:15mm}
+body{color:#000;background:#fff;font-size:11pt}
+main{max-width:none;padding:0}
+.skip,nav{display:none}
+a,a:visited{color:#000;text-decoration:none}
+section,li,tr,.metrics div{break-inside:avoid}
+h1,h2{break-after:avoid}
+thead{display:table-header-group}
+.card,th,td,footer{border-color:#000}
+.metrics div{border:1px solid #000;background:#fff}
+.metrics dt,footer{color:#000}
+thead th,tbody tr:nth-child(even),blockquote{background:#fff}
+blockquote{border-left-color:#000}
+.bar{border:1px solid #000;background:#fff}
+.bar span{background:#000}}
+"""
     return """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Local RebillGraph report on repeated context in a coding agent transcript. Estimates only.">
 <title>RebillGraph report for %s</title>
-<style>
-body{font-family:system-ui,sans-serif;line-height:1.55;margin:0;color:#17202a;background:#fff}
-main{max-width:58rem;margin:auto;padding:1.5rem}table{border-collapse:collapse;width:100%%}
-th,td{border:1px solid #68707a;padding:.5rem;text-align:left}caption{text-align:left;font-weight:700;padding:.5rem 0}
-.skip{position:absolute;left:-9999px}.skip:focus{position:static;outline:3px solid currentColor;outline-offset:2px}.card{border:1px solid #68707a;border-radius:.5rem;padding:1rem}
-main{overflow-wrap:anywhere}th,td{overflow-wrap:anywhere}
-@media (prefers-color-scheme:dark){body{color:#f2f4f7;background:#14181d}.card,th,td{border-color:#9aa4b1}}
-</style>
+<style>%s</style>
 </head>
 <body>
 <a class="skip" href="#report">Skip to report</a>
 <main id="report">
 <h1>RebillGraph report</h1>
 <p>Source: <strong>%s</strong>. Input format: %s. Alpha software.</p>
+<nav aria-label="Report contents"><ul>
+<li><a href="#summary">Summary</a></li>
+<li><a href="#cats">Categories</a></li>
+<li><a href="#rep">Top repeated segments</a></li>
+<li><a href="#recs">Recommendations</a></li>
+<li><a href="#pack">Harness pack</a></li>
+<li><a href="#share">Before sharing: redaction checklist</a></li>
+<li><a href="#lim">Limitations and privacy</a></li>
+</ul></nav>
 <section class="card" aria-labelledby="summary"><h2 id="summary">Summary</h2>
-<p>%d turns, %d unique segments, %d total estimated tokens.</p>
-<p>Rebilled repeated context: %d segments, %d estimated tokens, %.1f%% of estimated total.</p>
+<p>Rebilled repeated context: %s repeated segments, %s estimated tokens, %.1f%% of estimated total.</p>
+<dl class="metrics">%s</dl>
 <p>Reported usage: %s.</p>
 <p>Token method: %s.</p></section>
 <section aria-labelledby="cats"><h2 id="cats">Categories</h2>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Estimated tokens by category table">
 <table><caption>Estimated tokens by category</caption>
 <thead><tr><th scope="col">Category</th><th scope="col">Segments</th><th scope="col">Estimated tokens</th><th scope="col">Share</th></tr></thead>
-<tbody>%s</tbody></table></section>
+<tbody>%s</tbody></table></div></section>
 <section aria-labelledby="rep"><h2 id="rep">Top repeated segments</h2><ol>%s</ol></section>
 <section aria-labelledby="recs"><h2 id="recs">Recommendations</h2>
 <p>Evidence based actions. Scenario arithmetic only, not savings guarantees. Repeated context may be intentional.</p>
 <ol>%s</ol></section>
 <section aria-labelledby="pack"><h2 id="pack">Harness pack: %s</h2><ol>%s</ol></section>
+<section aria-labelledby="share"><h2 id="share">Before sharing: redaction checklist</h2>
+<p>Previews are redacted and truncated, but redaction is pattern based and is not a guarantee. Work through this list before you share or print this file for someone else. If any item fails, do not share this file. Share the aggregate Markdown summary instead: it omits the source name, segment previews and hashes.</p>
+<ul class="checklist">%s</ul></section>
 <section aria-labelledby="lim"><h2 id="lim">Limitations and privacy</h2><ul>%s</ul>
 <p>%s. Previews are redacted and truncated, but review this file before sharing. It can reveal session structure.</p></section>
+<footer><p>%s Token counts are estimates unless reported usage is shown. Repeated context is evidence to inspect, not automatic proof of waste.</p></footer>
 </main>
 </body>
 </html>
-"""%(e(report["source"]),e(report["source"]),e(report.get("input_format","jsonl")),
-       report["turns"],report["unique_segments"],report["total_estimated_tokens"],
-       report["rebilled"]["repeated_segments"],report["rebilled"]["rebilled_estimated_tokens"],
-       report["rebilled"]["share_of_estimated_tokens"]*100,usage,e(report["token_method"]),
-       rows,repeated,recommendations,pack_name,pack_items,limits,e(report["privacy"]))
+""" % (source, style, source, e(report.get("input_format", "jsonl")),
+       num(rebilled["repeated_segments"]),
+       num(rebilled["rebilled_estimated_tokens"]),
+       rebilled["share_of_estimated_tokens"] * 100, metrics, usage,
+       e(report["token_method"]), rows, repeated, recommendations,
+       pack_name, pack_items, checklist, limits, e(report["privacy"]),
+       generated)
 
 
 def render_sarif(report,budget):

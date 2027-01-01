@@ -38,8 +38,9 @@ _BILLING_KEYS = ("uncached_input_tokens", "cache_read_tokens",
 # Options that describe one transcript only. Applying one value to a
 # set of sessions would mislabel the result, so they are refused with
 # a clear message instead of being silently spread across sessions.
-_SINGLE_SESSION_OPTIONS = ("price_config", "user_token_counts",
-                           "tokenizer_command")
+_SINGLE_SESSION_OPTIONS = ("price_config", "pricing_pack",
+                           "pricing_model", "price_override",
+                           "user_token_counts", "tokenizer_command")
 
 
 def _billing_warnings(reported_events, reported_turns, turns, totals,

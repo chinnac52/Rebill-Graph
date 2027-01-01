@@ -9,6 +9,7 @@ from . import __version__
 from .adapters import discover_transcripts
 from .schemas import get_schema
 from .core import _validated_regular_file, check_budget, compare_transcripts, doctor_transcript, profile_transcript, redact_text, render_annotations, render_check_markdown, render_compare_human, render_doctor_human, render_flame, render_html, render_human, render_markdown, render_sarif, segment_hash
+from .pricing import inspect_pricing_pack
 from .sessions import profile_sessions, render_sessions_human, render_sessions_markdown
 
 HELP = """RebillGraph alpha: local profiler for coding agent context rebilling.
@@ -21,6 +22,9 @@ Usage:
   rebill profile <transcript.jsonl> html
   rebill export <transcript.jsonl> <report.html>
   rebill profile <transcript.jsonl> json price-config.json
+  rebill profile <transcript.jsonl> json pricing-pack=pack.json pricing-model=MODEL
+  rebill profile <transcript.jsonl> json pricing-pack=pack.json pricing-model=MODEL price-override=override.json
+  rebill pricing-pack <pack.json> [format=json] [as-of=YYYY-MM-DD]
   rebill check <transcript.jsonl> max-rebilled-share=0.30 max-total-tokens=100000 format=json
   rebill check <transcript.jsonl> max-rebilled-share=0.30 format=sarif
   rebill check <transcript.jsonl> max-rebilled-share=0.30 format=annotations
@@ -39,6 +43,7 @@ Usage:
   rebill schema profile
   rebill schema compare
   rebill schema sessions
+  rebill schema pricing-pack
   rebill doctor <transcript.jsonl>
   rebill doctor <transcript.jsonl> json
   rebill redact <file.txt>
@@ -48,6 +53,11 @@ Usage:
 
 Input: JSONL, messages array JSON, Cursor style JSON, or plain text fallback.
 Price config JSON requires price_per_million_tokens, currency, source and date.
+A pricing pack is a dated JSON file with one rate per model. Every rate
+requires price, currency, source and date. Rates older than 90 days by
+default carry a stale warning and are not presented as current prices.
+Use pricing-as-of=YYYY-MM-DD and pricing-stale-after-days=N to change
+the staleness check. A price override must carry its own source and date.
 Local only. No network. No telemetry.
 """
 
@@ -122,6 +132,96 @@ def _load_suppression_config(value):
         return json.loads(_validated_regular_file(value).read_text(encoding="utf-8-sig")), None
     except Exception as exc:
         return None, "Invalid suppression config: " + str(exc) + "\n"
+
+
+def _load_json_config(value, label):
+    """Return (config, error_message) for a user named JSON file."""
+    try:
+        return json.loads(
+            _validated_regular_file(value).read_text(
+                encoding="utf-8-sig")), None
+    except Exception as exc:
+        return None, "Invalid " + label + ": " + str(exc) + "\n"
+
+
+def _render_pricing_pack_human(summary):
+    """Render a dated pricing pack inspection for the terminal."""
+    def safe(value):
+        return str(value or "").replace("\n", " ").replace("\r", " ")
+    lines = [
+        "RebillGraph dated pricing pack: " + safe(summary["name"]),
+        "Checked as of %s. Stale threshold %d days."
+        % (summary["as_of"], summary["stale_after_days"]),
+    ]
+    if summary.get("description"):
+        lines.append(safe(summary["description"]))
+    for rate in summary["rates"]:
+        lines.append(
+            "  %s: %s per million tokens, %s, source %s, date %s%s"
+            % (safe(rate["model"]), rate["price_per_million_tokens"],
+               rate["currency"], safe(rate["source"]), rate["date"],
+               " (stale)" if rate["stale"] else ""))
+        for key in ("cache_read_price_per_million_tokens",
+                    "cache_write_price_per_million_tokens",
+                    "output_price_per_million_tokens"):
+            if key in rate:
+                lines.append("    %s: %s" % (key, rate[key]))
+        for warning in rate["warnings"]:
+            lines.append("    Pricing warning: " + safe(warning))
+    lines.append(summary["label"])
+    return "\n".join(lines) + "\n"
+
+
+def _pricing_pack_command(args):
+    if len(args) < 2:
+        sys.stderr.write(
+            "Usage: rebill pricing-pack <pack.json> "
+            "[format=json] [as-of=YYYY-MM-DD] "
+            "[stale-after-days=N]\n")
+        return 2
+    path, error = _input_file(args[1], label="Pricing pack")
+    if error:
+        sys.stderr.write(error)
+        return 2
+    output_format = "human"
+    inspect_options = {}
+    for item in args[2:]:
+        if "=" not in item:
+            sys.stderr.write(
+                "Pricing pack option must use name=value: " + item + "\n")
+            return 2
+        key, value = item.split("=", 1)
+        if key == "format":
+            if value.lower() not in ("human", "json"):
+                sys.stderr.write("Unknown pricing pack format: " + value + "\n")
+                return 2
+            output_format = value.lower()
+        elif key == "as-of":
+            inspect_options["as_of"] = value
+        elif key == "stale-after-days":
+            try:
+                inspect_options["stale_after_days"] = int(value)
+            except ValueError:
+                sys.stderr.write(
+                    "Invalid pricing pack option value: " + item + "\n")
+                return 2
+        else:
+            sys.stderr.write("Unknown pricing pack option: " + key + "\n")
+            return 2
+    pack, error = _load_json_config(path, "pricing pack")
+    if error:
+        sys.stderr.write(error)
+        return 2
+    try:
+        summary = inspect_pricing_pack(pack, **inspect_options)
+    except ValueError as exc:
+        sys.stderr.write("Invalid pricing pack: " + str(exc) + "\n")
+        return 2
+    if output_format == "json":
+        sys.stdout.write(json.dumps(summary, indent=2) + "\n")
+    else:
+        sys.stdout.write(_render_pricing_pack_human(summary))
+    return 0
 
 
 def _parse_sessions_args(args):
@@ -226,14 +326,31 @@ def _main(argv=None):
                         if error:
                             sys.stderr.write(error);return 2
                         options["suppression_config"] = config
+                    elif key=="pricing-pack":
+                        config, error = _load_json_config(value, "pricing pack")
+                        if error:
+                            sys.stderr.write(error);return 2
+                        options["pricing_pack"] = config
+                    elif key=="pricing-model": options["pricing_model"]=value
+                    elif key=="price-override":
+                        config, error = _load_json_config(value, "price override")
+                        if error:
+                            sys.stderr.write(error);return 2
+                        options["price_override"] = config
+                    elif key=="pricing-as-of": options["pricing_as_of"]=value
+                    elif key=="pricing-stale-after-days":
+                        options["pricing_stale_after_days"]=int(value)
                     else:
                         sys.stderr.write("Unknown profile option: "+key+"\n");return 2
                 except ValueError:
                     sys.stderr.write("Invalid profile option value: "+extra+"\n");return 2
             else:
-                try: options["price_config"]=json.loads(_validated_regular_file(extra).read_text(encoding="utf-8-sig"))
-                except Exception as exc:
-                    sys.stderr.write("Invalid price config: "+str(exc)+"\n");return 2
+                if "price_config" in options:
+                    sys.stderr.write("Give one price config file only.\n");return 2
+                config, error = _load_json_config(extra, "price config")
+                if error:
+                    sys.stderr.write(error);return 2
+                options["price_config"] = config
         if user_counts: options["user_token_counts"]=user_counts
         try: report = profile_transcript(path,options)
         except (OSError,ValueError) as exc:
@@ -249,9 +366,11 @@ def _main(argv=None):
         else:
             sys.stdout.write(render_human(report))
         return 0
+    if command == "pricing-pack":
+        return _pricing_pack_command(args)
     if command == "schema":
         if len(args) != 2:
-            sys.stderr.write("Usage: rebill schema profile, compare, doctor or sessions\n");return 2
+            sys.stderr.write("Usage: rebill schema profile, compare, doctor, sessions or pricing-pack\n");return 2
         try:
             schema = get_schema(args[1].lower())
         except ValueError as exc:
