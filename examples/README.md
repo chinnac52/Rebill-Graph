@@ -44,6 +44,7 @@ with `PYTHONPATH=src python3 -m rebillgraph`.
 * `anthropic-messages.json`: synthetic system text, tool use and tool result blocks.
 * `plain-text-log.txt`: synthetic role prefix fallback with clear limits.
 * `price-config.example.json`: zero placeholder pricing config. Replace price, currency, source and date with verified values before use.
+* `pricing-pack.example.json`: synthetic placeholder dated pricing pack with zero rates and two synthetic models. Replace every model, price, currency, source and date with verified values before use.
 * `github-actions.example.yml`: synthetic CI budget check workflow example targeting `examples/synthetic-transcript.jsonl`.
 * `pre-commit-config.example.yaml`: synthetic local pre-commit hook example targeting `examples/synthetic-transcript.jsonl`.
 * `library_api.py`: synthetic Python library API example running profile, doctor, compare, multi session and schema validation.

@@ -1,0 +1,24 @@
+{
+  "name": "synthetic-example-pack",
+  "schema_version": 1,
+  "description": "Synthetic placeholder pack with zero rates. Replace every model, price, currency, source and date with values you verified on the provider price page or an invoice before using cost output. Zero rates are not a price claim.",
+  "rates": [
+    {
+      "model": "synthetic-model-a",
+      "price_per_million_tokens": 0,
+      "cache_read_price_per_million_tokens": 0,
+      "cache_write_price_per_million_tokens": 0,
+      "output_price_per_million_tokens": 0,
+      "currency": "USD",
+      "source": "Replace with your provider price page or invoice reference",
+      "date": "2026-12-25"
+    },
+    {
+      "model": "synthetic-model-b",
+      "price_per_million_tokens": 0,
+      "currency": "USD",
+      "source": "Replace with your provider price page or invoice reference",
+      "date": "2026-12-25"
+    }
+  ]
+}
