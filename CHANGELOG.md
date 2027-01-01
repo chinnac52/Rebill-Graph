@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+* GitHub Action integration proof: a demo workflow example,
+  examples/github-actions-demo.yml, runs the local composite
+  action on the synthetic transcripts with read only permissions,
+  and the downstream example now uses the composite action
+  instead of installing from a checkout. Local simulation tests
+  assert the synthetic transcript passes a 30 percent budget at
+  25.2 percent rebilled, fails a 10 percent budget, and that the
+  job summary holds aggregate counts only, with no transcript
+  content or source path. Local simulation only, not a public
+  marketplace run, and no real transcript was used.
 * HTML report polish: contents list with in page anchors, scannable
   summary metrics with thousand separators, category share bars that
   repeat the table text values, structured recommendations, a
