@@ -56,12 +56,30 @@ as available yet.
 
 ## Tutorial 5: GitHub Actions downstream use
 
-The repository ships a composite action in action.yml. Inputs are transcript,
-max-rebilled-share and format. It sets up Python, installs RebillGraph from
-the action checkout and runs the budget check. An example workflow for a
-downstream repository is in examples/github-actions.example.yml. During
-alpha this was simulated locally by running the same check command
-with annotation output. It has not been run as a public marketplace action.
+The repository ships a composite action in action.yml. Inputs are
+transcript, max-rebilled-share, format and step-summary. It sets up
+Python and runs the budget check straight from the action checkout,
+with no package install step. By default it also writes the
+aggregate Markdown summary to the job summary, with counts and the
+verdict only, no transcript content and no source path. No pull
+request comment is posted and no extra permission is needed.
+
+An example workflow for a downstream repository is in
+examples/github-actions.example.yml. Pin the action to a release
+tag or commit you have reviewed. A demo workflow for this
+repository is in examples/github-actions-demo.yml: copy it to
+.github/workflows/rebillgraph-demo.yml and it runs the local
+action on the synthetic transcripts with read only permissions.
+The synthetic transcript measures 25.2 percent rebilled, so it
+passes the 30 percent budget in the demo and would fail a
+10 percent budget with exit code 1. The synthetic after
+transcript measures 0.0 percent and passes the stricter budget.
+
+During alpha this was simulated locally by running the same check
+commands, annotation format for the verdict and Markdown format
+for the job summary, in tests/test_github_action_demo.py. It has
+not been run as a public marketplace action, and no real
+transcript was used.
 
 ## Tutorial 6: user supplied local tokenizer command
 

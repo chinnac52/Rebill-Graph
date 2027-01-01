@@ -52,9 +52,32 @@ counts are visible on the run page. That summary holds aggregate
 counts only, with no transcript content or source path. No pull
 request comment is posted and no extra permission is needed. Set the
 step-summary input to false to disable it. Example downstream
-workflow: examples/github-actions.example.yml. The composite action
-was simulated locally by running the same check commands. It has not
-been run as a public marketplace action.
+workflow: examples/github-actions.example.yml. Pin the action to a
+release tag or commit you have reviewed before relying on it in a
+required check.
+
+Demo workflow for this repository:
+examples/github-actions-demo.yml. Copy it to
+.github/workflows/rebillgraph-demo.yml and it runs the composite
+action from the same checkout, read only permissions, no secret and
+no pull request comment. The synthetic transcript measures
+25.2 percent rebilled, 64 of 254 estimated tokens, so it passes a
+30 percent budget with exit code 0 and fails a 10 percent budget
+with exit code 1. The synthetic after transcript measures
+0.0 percent and passes the stricter 10 percent budget. The job
+summary in both steps holds aggregate counts only, with no
+transcript content and no source path.
+
+Local proof: tests/test_github_action_demo.py simulates the action
+by running the same check commands the action runs, in annotation
+format for the verdict and Markdown format for the job summary,
+and asserts the pass and fail exit codes, the 25.2 percent
+aggregate summary, and that no transcript content or source path
+reaches the summary. It also checks that inputs pass through the
+environment, never string interpolation into the shell script.
+That is a local simulation of the action logic. The composite
+action has not been run as a public marketplace action, and no
+real transcript was used.
 
 ## Local tokenizer command
 
