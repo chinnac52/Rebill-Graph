@@ -24,7 +24,7 @@ GitHub install only. No PyPI package is announced.
 * [Frequently asked questions](faq.md): what RebillGraph does, privacy, token accuracy, cost limits and supported formats.
 * [Input formats](input-format.md): Claude Code, Codex, Cursor, OpenAI, Anthropic, generic JSONL and plain text transcript shapes.
 * [Method](method.md): segmentation, exact repeat hashing, near duplicates, compaction reread and counterfactual estimates.
-* [Token accounting](token-accounting.md): estimated tokens, reported usage, cache buckets and user supplied pricing.
+* [Token accounting](token-accounting.md): estimated tokens, reported usage, cache buckets, user supplied pricing and dated pricing packs.
 * [Attribution analysis](analysis.md): file, skill, MCP, duplicate instruction and repository context signals.
 * [Comparison](comparison.md): profiler evidence compared with usage dashboards, tracing and manual search.
 

@@ -39,7 +39,9 @@ Cached input can reduce cost or latency for a stable prefix. It does not prove
 that every repeated segment was useful, and a low cache share does not prove
 waste. RebillGraph therefore separates three views: estimated segment tokens,
 reported usage counters and optional user supplied pricing. Cost output needs
-your own dated price config. There is no built in provider pricing database.
+your own dated price config or a dated pricing pack you name, with source
+and date on every rate and a stale warning past 90 days by default. There
+is no built in provider pricing database.
 
 ## Privacy and limits
 

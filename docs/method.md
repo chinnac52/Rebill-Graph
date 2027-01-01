@@ -69,7 +69,7 @@ The check command compares rebilled share and total estimated tokens with user s
 
 Reported usage is normalised into uncached input, cache read, cache write, total input, output and reasoning buckets. Anthropic style split fields exclude cache from input_tokens, while OpenAI and Gemini style cached counts are subsets of input. Missing buckets stay null. See token-accounting.md.
 
-Cost appears only with user supplied price per million tokens, currency, source and date. Optional cache read, cache write and output tier rates are required before a reported usage cost total is calculated. Estimated tokens are multiplied by the supplied input rate and labelled separately. No provider pricing database is included.
+Cost appears only with user supplied price per million tokens, currency, source and date, either as a single price config or as a dated pricing pack the user names. Every pack rate carries its own source and date, a rate with neither is rejected, and rates older than 90 days by default carry a stale warning instead of being presented as current prices. A price override must carry its own source and date, and untouched pack rates keep pack provenance. Optional cache read, cache write and output tier rates are required before a reported usage cost total is calculated. Estimated tokens are multiplied by the supplied input rate and labelled separately. No provider pricing database is included and no price is fetched.
 
 ## Doctor
 

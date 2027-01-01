@@ -33,6 +33,19 @@ Records with stream_id, message_id, id or uuid are checked for exact duplicate c
 
 Optional JSON config requires price_per_million_tokens, currency, source and date. Example: examples/price-config.example.json. The example price is zero placeholder and must be replaced with verified user supplied values.
 
+## Dated pricing pack
+
+Optional JSON pack with a name, schema_version 1 and a rates list holding
+one rate set per model. Every rate requires model,
+price_per_million_tokens, currency, source and an ISO date, with optional
+cache read, cache write and output tier rates. A rate with no source or
+no date is rejected. Example: examples/pricing-pack.example.json, zero
+placeholder rates for synthetic models. Inspect a pack with
+rebill pricing-pack pack.json, print its schema with
+rebill schema pricing-pack, and use it with pricing-pack, pricing-model
+and optional price-override profile options. See token-accounting.md for
+stale warnings and override rules.
+
 ## Cursor style shape
 
 Synthetic fixture support for composer bubbles with human and ai types, toolResults output and codeBlocks code. Example: examples/cursor-style.json. Vendor exports vary, so treat this as fixture based support until checked against more real export shapes without committing real transcripts.

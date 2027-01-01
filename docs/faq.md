@@ -96,7 +96,11 @@ tokenizer command. See [integrations.md](integrations.md) and
 Alpha software, no external user validation yet, lexical near duplicates
 rather than semantic understanding, estimate based token counts, plain text
 fallback limits, and no provider pricing database. Pricing appears only
-from a user supplied config with price, currency, source and date.
+from a user supplied config, or a dated pricing pack the user names,
+with price, currency, source and date on every rate. Pack rates older
+than 90 days by default carry a stale warning and are not presented as
+current prices. See token-accounting.md for the pack format and the
+override rules.
 
 ## How does it compare with alternatives?
 

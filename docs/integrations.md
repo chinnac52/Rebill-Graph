@@ -8,7 +8,11 @@ in shared systems. Never commit or upload real private transcripts.
 See examples/library_api.py. Public functions include profile_transcript,
 profile_sessions, compare_transcripts, doctor_transcript, check_budget,
 render_human, render_sessions_human, render_sessions_markdown,
-render_html, validate_output, get_schema, normalize_usage and redact_text.
+render_html, validate_output, get_schema, normalize_usage, redact_text,
+validate_pricing_pack, inspect_pricing_pack, pricing_pack_models and
+resolve_pricing. Profile options pricing_pack, pricing_model,
+price_override, pricing_as_of and pricing_stale_after_days apply a dated
+pricing pack to one transcript.
 Treat report dictionaries as alpha API and pin a version in downstream code.
 
 ## JSON schemas
@@ -19,9 +23,11 @@ Versioned schemas live in the schemas folder:
 * schemas/compare-0.9.schema.json
 * schemas/doctor-0.9.schema.json
 * schemas/sessions-0.9.schema.json
+* schemas/pricing-pack-0.9.schema.json
 
 Print them from an installed package with rebill schema profile, rebill
-schema compare, rebill schema doctor or rebill schema sessions. A small standard library validator
+schema compare, rebill schema doctor, rebill schema sessions or rebill
+schema pricing-pack. A small standard library validator
 is included for the schema subset used here. It is not a general JSON
 Schema replacement.
 

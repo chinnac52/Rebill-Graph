@@ -83,6 +83,71 @@ rate. If a rate is missing, status is incomplete and no total is invented.
 Estimated cost from segment estimates is labelled separately and is not a
 bill.
 
+## Dated pricing packs
+
+A pricing pack is a JSON file the user names, holding one rate set per
+model. It is inspectable plain text, never a hidden database, and rates
+are never fetched live. Shape:
+
+    {
+      "name": "my-pack",
+      "schema_version": 1,
+      "description": "Rates I checked for my own use.",
+      "rates": [
+        {
+          "model": "model-id-from-your-provider",
+          "price_per_million_tokens": 0,
+          "cache_read_price_per_million_tokens": 0,
+          "output_price_per_million_tokens": 0,
+          "currency": "USD",
+          "source": "Provider price page or invoice reference",
+          "date": "2026-12-25"
+        }
+      ]
+    }
+
+Every rate must carry its own price, currency, source and ISO date. A
+pack rate with no source or no date is rejected, as are duplicate model
+names and unknown fields, so a misspelled field cannot drop provenance
+silently. The zero rates above are placeholders, not a price claim. The
+shipped example is examples/pricing-pack.example.json, also zero
+placeholder rates for synthetic models. Print the pack schema with
+rebill schema pricing-pack and inspect a pack before use with
+rebill pricing-pack pack.json.
+
+Use a pack in a profile with pricing-pack and pricing-model options:
+
+    rebill profile transcript.jsonl json pricing-pack=pack.json pricing-model=model-id
+
+A pack with one rate needs no model option. A pack with several rates
+requires one, so the wrong model rate is never applied by default.
+
+Rates older than 90 days carry a stale warning in JSON and human output,
+with the rate date, age and as of date shown. A stale rate is still
+applied, because the user named the pack, but it is never presented as a
+current price. Change the check with pricing-as-of=YYYY-MM-DD and
+pricing-stale-after-days=N. A pack or override date after the as of date
+is rejected as a likely typo.
+
+To override a pack rate without editing the pack, pass a price override
+file with price-override. An override must change at least one rate and
+must carry its own source and date. Rates the override does not touch
+keep the pack source and date in the rate_provenance output, so an old
+tier rate is never relabelled with a newer override date, and it still
+carries its own stale warning. Changing currency in an override requires
+overriding every tier rate as well, so currencies are never mixed inside
+one cost total. Editing the pack file itself is the other override path:
+it is plain JSON the user owns.
+
+Pricing output records origin (user_config, pricing_pack or
+pricing_pack_with_override), pack name, model, as of date, age of the
+oldest rate, stale flag, warnings, overridden fields and the source and
+date of every rate. Estimated cost and reported usage cost stay separate,
+neither is a bill, and estimated rebilled cost is not a savings claim:
+repeated context may be intentional. Pricing applies to a single
+transcript profile. Multi session mode refuses pricing options rather
+than spreading one rate across sessions.
+
 ## Cache analysis guidance
 
 * Stable prefix first, volatile content last, because cache matching is
