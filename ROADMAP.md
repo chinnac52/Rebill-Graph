@@ -16,6 +16,10 @@ of date or savings.
   totals and exact repeated segments across sessions, still local
   and without a transcript archive by default. Near duplicate
   grouping across sessions is not included yet.
+* Dated pricing packs that users can inspect and override, with
+  source and date on every rate, stale warnings past 90 days by
+  default, and no hidden pricing database. The shipped example pack
+  holds zero placeholder rates for synthetic models only.
 * Local only core: no account, no network calls, no telemetry.
 
 ## Planned
@@ -26,7 +30,6 @@ of date or savings.
 * Controlled before and after examples with published method, so scenario
   estimates can be checked against measured outcomes.
 * Stable JSON output contract for 1.0, with GitHub install as the distribution route.
-* Optional dated pricing packs that users can inspect and override, without a hidden pricing database.
 * A local watch mode only if it can stay read only, private and clearly separate from live production tracing.
 * Community adapters and recommendation packs through reviewed
   contributions.

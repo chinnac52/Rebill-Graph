@@ -109,7 +109,9 @@ This alpha needs real world transcript shapes, not real transcripts. If a format
 * Runs a CI budget check with SARIF and GitHub Actions annotation
   output, plus a pre-commit hook and composite action.
 * Exports human, JSON, Markdown, flame tree and accessible local
-  HTML reports with no scripts or external assets.
+  HTML reports with no scripts or external assets. The HTML report
+  works offline, prints as a plain summary, and carries a redaction
+  checklist to work through before sharing it.
 * Stays local: redacted previews, a redact command, hashed only
   suppression config, and a doctor diagnostic before you act.
 
@@ -188,9 +190,9 @@ rebill export examples/synthetic-transcript.jsonl report.html
 rebill help
 ```
 
-Every other command is in the table below. The price example uses
-zero as a safe placeholder. Replace price, currency, source and
-date with your own verified values before using cost output.
+Every other command is in the table below. The price and pricing pack
+examples use zero as a safe placeholder. Replace model, price, currency,
+source and date with your own verified values before using cost output.
 
 ## Example output
 
@@ -241,6 +243,10 @@ Recommendations, evidence based:
 | `rebill check FILE max-rebilled-share=0.30 format=annotations` | GitHub Actions annotations |
 | `rebill check FILE max-rebilled-share=0.30 format=markdown` | Budget verdict plus aggregate Markdown summary for a CI job summary, no transcript content or source path |
 | `rebill profile FILE json PRICE.json` | JSON profile with user supplied dated pricing |
+| `rebill profile FILE json pricing-pack=PACK.json pricing-model=MODEL` | JSON profile with a dated pricing pack rate for one model |
+| `rebill profile FILE json pricing-pack=PACK.json pricing-model=MODEL price-override=OVERRIDE.json` | Dated pricing pack with a field by field override carrying its own source and date |
+| `rebill pricing-pack PACK.json` | Inspect a dated pricing pack: rates, source, date, age and stale warnings |
+| `rebill schema pricing-pack` | Print the dated pricing pack JSON schema |
 | `rebill check FILE max-rebilled-share=0.30` | CI budget check, exit 1 when exceeded |
 | `rebill compare BEFORE AFTER` | Delta total, rebilled, categories and compaction between two transcripts |
 | `rebill compare BEFORE AFTER json` | Machine readable compare output |
@@ -278,7 +284,25 @@ Suppression config is local and hashed only: `suppressed_hashes` holds 16 hex ch
 
 Reported usage is normalised into billing buckets: uncached input, cache read, cache write, total input, output and reasoning tokens. Provider semantics differ. Anthropic style split fields exclude cache from input_tokens, while OpenAI and Gemini style cached counts are subsets of input. Null means not reported, not zero. See [docs/token-accounting.md](https://github.com/chinnac52/Rebill-Graph/blob/main/docs/token-accounting.md).
 
-Cost output only appears when you supply a price config with `price_per_million_tokens`, `currency`, `source` and `date`. Optional cache read, cache write and output tier rates are required before a reported usage cost total is calculated. RebillGraph does not maintain a provider pricing database and makes no money savings claim.
+Cost output only appears when you supply pricing yourself: either a price
+config with `price_per_million_tokens`, `currency`, `source` and `date`,
+or a dated pricing pack file you name with `pricing-pack=PACK.json` and
+`pricing-model=MODEL`. A pack holds one rate set per model in plain JSON
+you can inspect and edit. Every pack rate must carry its own price,
+currency, source and date: a rate with no source or no date is rejected.
+Rates older than 90 days by default carry a stale warning with the rate
+date and age, and are never presented as current prices. Use
+`pricing-as-of=YYYY-MM-DD` and `pricing-stale-after-days=N` to change the
+staleness check, `rebill pricing-pack PACK.json` to inspect a pack before
+use, and `price-override=OVERRIDE.json` to override pack rates field by
+field. An override must carry its own source and date, and rates it does
+not touch keep the pack source and date in the output provenance.
+Optional cache read, cache write and output tier rates are required
+before a reported usage cost total is calculated. Estimated cost stays
+separate from reported usage cost and is not a bill. RebillGraph does not
+maintain a provider pricing database, fetches no price, and makes no
+money savings claim. The shipped example pack holds zero placeholder
+rates for synthetic models only.
 
 ## Privacy and security
 

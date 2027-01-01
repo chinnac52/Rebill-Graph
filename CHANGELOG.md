@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+* HTML report polish: contents list with in page anchors, scannable
+  summary metrics with thousand separators, category share bars that
+  repeat the table text values, structured recommendations, a
+  redaction checklist with labelled checkboxes to work through
+  before sharing, and a footer restating the local and estimate
+  limits. Print layout is black on white with the contents hidden,
+  a repeating table header and page break avoidance. Still inline
+  style only, with no scripts and no external assets, so the report
+  works offline. Dark mode, forced colours and visible focus
+  outlines are covered in the style rules and tests.
+* Dated pricing packs: a user named JSON pack holds one rate set per
+  model, and every rate must carry its own price, currency, source and
+  ISO date, so a pack with no source or no date is rejected. Profile
+  options pricing-pack, pricing-model, price-override, pricing-as-of
+  and pricing-stale-after-days, a rebill pricing-pack inspection
+  command, a pricing pack JSON schema, and a synthetic zero placeholder
+  example pack. Rates older than 90 days by default carry a stale
+  warning with date and age in JSON and human output and are never
+  presented as current prices. An override must carry its own source
+  and date, untouched pack rates keep pack provenance in the new
+  rate_provenance output, and changing currency requires overriding
+  every tier rate. Pricing output gains origin, pack name, model, as
+  of date, age, stale flag, warnings and overridden fields, in the
+  profile schema as well. No pricing database is shipped and no price
+  is fetched. Multi session mode refuses pricing pack options, like
+  price config. Estimated cost stays separate from reported usage
+  cost, is not a bill, and is not a savings claim.
 * Path validation hardening: user named input paths are canonicalised
   and must be regular files, so directories, devices and FIFOs are
   refused before opening. HTML export now requires an .html output
