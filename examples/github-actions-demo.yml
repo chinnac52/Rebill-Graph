@@ -1,0 +1,40 @@
+# Demo workflow for this repository. Copy it to
+# .github/workflows/rebillgraph-demo.yml to run the composite
+# action from the same checkout against the synthetic example.
+# The synthetic transcript measures 25.2 percent rebilled, so it
+# passes the 30 percent budget and would fail a 10 percent one.
+# The job summary holds aggregate counts only. No pull request
+# comment is posted and no secret is needed.
+name: RebillGraph demo
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "action.yml"
+      - "examples/github-actions-demo.yml"
+      - "examples/synthetic-transcript.jsonl"
+      - "src/**"
+permissions:
+  contents: read
+concurrency:
+  group: rebillgraph-demo-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Budget check on the synthetic transcript
+        uses: ./
+        with:
+          transcript: examples/synthetic-transcript.jsonl
+          max-rebilled-share: "0.30"
+          format: annotations
+          step-summary: "true"
+      - name: Stricter budget on the synthetic after transcript
+        uses: ./
+        with:
+          transcript: examples/synthetic-transcript-after.jsonl
+          max-rebilled-share: "0.10"
+          format: annotations
+          step-summary: "true"

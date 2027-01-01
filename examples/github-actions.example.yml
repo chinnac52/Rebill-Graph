@@ -1,4 +1,9 @@
-# Example for downstream repositories. Do not upload real transcripts.
+# Example for downstream repositories. Copy this file to
+# .github/workflows/rebillgraph.yml in your repository and point
+# transcript at a synthetic or consented fixture you commit there.
+# Never commit or upload a real private transcript.
+# Pin the action to a release tag or commit you have reviewed
+# before relying on it in a required check.
 name: RebillGraph budget
 on: [pull_request]
 permissions:
@@ -8,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install RebillGraph from checkout
-        run: python -m pip install .
       - name: Check synthetic transcript budget
-        run: rebill check examples/synthetic-transcript.jsonl max-rebilled-share=0.30 format=annotations
+        uses: chinnac52/Rebill-Graph@main
+        with:
+          transcript: examples/synthetic-transcript.jsonl
+          max-rebilled-share: "0.30"
+          format: annotations
+          step-summary: "true"
