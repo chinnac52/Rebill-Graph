@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chinnac52/Rebill-Graph/schemas/pricing-pack-0.9.schema.json",
+  "title": "RebillGraph dated pricing pack 0.9",
+  "description": "A user supplied dated pricing pack. Every rate carries its own source and date. Rates are dated records, never fetched live, and a stale rate is not a current price.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "rates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "price_per_million_tokens": {
+            "type": "number",
+            "minimum": 0
+          },
+          "cache_read_price_per_million_tokens": {
+            "type": "number",
+            "minimum": 0
+          },
+          "cache_write_price_per_million_tokens": {
+            "type": "number",
+            "minimum": 0
+          },
+          "output_price_per_million_tokens": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        },
+        "required": [
+          "model",
+          "price_per_million_tokens",
+          "currency",
+          "source",
+          "date"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "name",
+    "schema_version",
+    "rates"
+  ],
+  "additionalProperties": false
+}

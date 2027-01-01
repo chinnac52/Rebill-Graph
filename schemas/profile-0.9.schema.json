@@ -782,6 +782,93 @@
             "date": {
               "type": "string"
             },
+            "origin": {
+              "enum": [
+                "user_config",
+                "pricing_pack",
+                "pricing_pack_with_override"
+              ]
+            },
+            "pack_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "as_of": {
+              "type": "string"
+            },
+            "age_days": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stale": {
+              "type": "boolean"
+            },
+            "stale_after_days": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "overridden_fields": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "rate_provenance": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "date": {
+                    "type": "string"
+                  },
+                  "origin": {
+                    "enum": [
+                      "user_config",
+                      "pricing_pack",
+                      "price_override"
+                    ]
+                  }
+                },
+                "required": [
+                  "source",
+                  "date",
+                  "origin"
+                ],
+                "additionalProperties": false
+              }
+            },
             "estimated_total_cost": {
               "type": "number",
               "minimum": 0
@@ -834,6 +921,16 @@
             "currency",
             "source",
             "date",
+            "origin",
+            "pack_name",
+            "model",
+            "as_of",
+            "age_days",
+            "stale",
+            "stale_after_days",
+            "warnings",
+            "overridden_fields",
+            "rate_provenance",
             "estimated_total_cost",
             "estimated_rebilled_cost",
             "reported_usage_cost_breakdown",
